@@ -93,8 +93,9 @@ export function DocumentForm({
     : [];
 
   const save = (preview: boolean) => {
-    const clean = items.filter((i) => i.description.trim() && i.quantity > 0);
-    if (!clean.length) return alert("Add at least one line item with a description and quantity.");
+    // Lines with a description but no qty/rate are kept: they print as "................" (e.g. "Transport cost").
+    const clean = items.filter((i) => i.description.trim());
+    if (!clean.some((i) => i.quantity > 0)) return alert("Add at least one line item with a description and quantity.");
     const common = { customerId, subject, date, items: clean, discountType, discountValue, vatRate, deliveryCharge, notes };
     if (mode === "QUOTE") {
       const q = saveQuotation({ ...(quote ? { id: quote.id } : {}), ...common, kind, validUntil, advancePercent, billingModel });
@@ -276,6 +277,13 @@ export function DocumentForm({
                 </div>
                 <Btn icon="plus" onClick={addCustom}>
                   Custom Line
+                </Btn>
+                <Btn
+                  icon="plus"
+                  title="Adds a Transport cost line printed with dots (to be filled later)"
+                  onClick={() => setItems((l) => [...l, { id: uid("l"), description: "Transport cost", quantity: 0, unit: "TRIP", unitPrice: 0, lineDiscount: 0 }])}
+                >
+                  Transport Line
                 </Btn>
               </div>
             </div>

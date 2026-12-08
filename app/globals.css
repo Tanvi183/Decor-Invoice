@@ -5,6 +5,7 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-doc: var(--font-outfit);
 }
 
 html {
@@ -35,7 +36,7 @@ select option {
 /* ---------- Print: only the document sheet is printed ---------- */
 @page {
   size: A4;
-  margin: 10mm;
+  margin: 8mm 10mm;
 }
 
 @media print {

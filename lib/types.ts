@@ -34,6 +34,10 @@ export interface Settings {
   showStamp: boolean;
   showAmountInWords: boolean;
   blankRows: number;
+  tableRows: number; // total rows in the printed item table (pad has 11)
+  showDocTitle: boolean; // print QUOTATION / INVOICE badge + number
+  showBankOnPrint: boolean;
+  stampImage: string; // scanned seal + signature (data URL)
   staff: Staff[];
   discountCaps: Record<Role, number>;
 }

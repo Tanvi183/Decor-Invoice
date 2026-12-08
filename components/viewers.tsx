@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { DocViewer, type SheetRow } from "./DocSheet";
 import { creditNoteTotal, docTotals, invoiceInfo, useStore } from "@/lib/store";
-import type { CreditNote, Invoice, Payment, Quotation } from "@/lib/types";
+import type { CreditNote, Invoice, LineItem, Payment, Quotation } from "@/lib/types";
 import { amountInWords, prettyDate, round2, tk } from "@/lib/format";
 
 const METHOD: Record<string, string> = {
@@ -19,12 +19,16 @@ export const methodLabel = (m: string) => METHOD[m] ?? m;
 
 function totalRows(t: ReturnType<typeof docTotals>, vatRate: number): SheetRow[] {
   const rows: SheetRow[] = [];
-  if (t.discountTotal > 0 || t.vat > 0 || t.delivery > 0) rows.push({ label: "Sub Total", value: tk(t.subtotal), tone: "normal" });
+  if (t.discountTotal > 0 || t.vat > 0) rows.push({ label: "Sub Total", value: tk(t.subtotal), tone: "normal" });
   if (t.discountTotal > 0) rows.push({ label: "Discount", value: `−${tk(t.discountTotal)}`, tone: "green" });
   if (t.vat > 0) rows.push({ label: `VAT (${vatRate}%)`, value: tk(t.vat), tone: "normal" });
-  if (t.delivery > 0) rows.push({ label: "Delivery / Transport", value: tk(t.delivery), tone: "normal" });
   rows.push({ label: "Total Tk", value: tk(t.grandTotal), tone: "bold" });
   return rows;
+}
+
+/** Lines as printed: delivery charge appears as a "Transport cost" row, like the shop pad. */
+function printLines(items: LineItem[], delivery: number): LineItem[] {
+  return delivery > 0 ? [...items, { id: "transport", description: "Transport cost", quantity: 1, unit: "LUMP", unitPrice: delivery, lineDiscount: 0 }] : items;
 }
 
 function bankLine(s: ReturnType<typeof useStore>["db"]["settings"]) {
@@ -41,7 +45,7 @@ export function QuotationViewer({ q, onClose, actions }: { q: Quotation; onClose
   const t = docTotals(q);
   const adv = round2((t.grandTotal * (q.advancePercent || 0)) / 100);
   const rows = totalRows(t, q.vatRate);
-  rows.push({ label: `Advance Tk${q.advancePercent ? ` (${q.advancePercent}%)` : ""}`, value: q.advancePercent ? tk(adv) : "", tone: "bold" });
+  rows.push({ label: "Advance Tk", value: q.advancePercent ? tk(adv) : "", tone: "bold" });
   rows.push({ label: "Balance Tk", value: q.advancePercent ? tk(t.grandTotal - adv) : "", tone: "bold" });
   const title = q.kind === "PROFORMA" ? "Proforma Invoice" : "Quotation";
   const s = db.settings;
@@ -74,7 +78,7 @@ export function QuotationViewer({ q, onClose, actions }: { q: Quotation; onClose
         meta: [{ label: "Valid until", value: prettyDate(q.validUntil) }],
         customer: cust,
         subject: q.subject,
-        items: q.items,
+        items: printLines(q.items, q.deliveryCharge),
         summary: rows,
         wordsAmount: t.grandTotal,
         terms: q.notes,
@@ -89,9 +93,9 @@ export function InvoiceViewer({ inv, onClose, actions }: { inv: Invoice; onClose
   const cust = db.customers.find((c) => c.id === inv.customerId);
   const info = invoiceInfo(db, inv);
   const rows = totalRows(info.totals, inv.vatRate);
-  rows.push({ label: "Paid Tk", value: info.paid ? tk(info.paid) : "", tone: "bold" });
+  rows.push({ label: "Advance Tk", value: info.paid ? tk(info.paid) : "", tone: "bold" });
   if (info.credited) rows.push({ label: "Returned (CN)", value: `−${tk(info.credited)}`, tone: "green" });
-  rows.push({ label: "Balance Due", value: tk(info.balance), tone: info.balance > 0 ? "red" : "bold" });
+  rows.push({ label: "Balance Tk", value: tk(info.balance), tone: "bold" });
   const quote = inv.quotationId ? db.quotations.find((q) => q.id === inv.quotationId) : undefined;
   const s = db.settings;
   const share = [
@@ -119,7 +123,7 @@ export function InvoiceViewer({ inv, onClose, actions }: { inv: Invoice; onClose
         meta: [{ label: "Due", value: prettyDate(inv.dueDate) }, ...(quote ? [{ label: "Ref", value: quote.number }] : [])],
         customer: cust,
         subject: inv.subject,
-        items: inv.items,
+        items: printLines(inv.items, inv.deliveryCharge),
         summary: rows,
         wordsAmount: info.totals.grandTotal,
         terms: inv.notes,

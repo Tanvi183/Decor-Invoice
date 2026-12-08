@@ -33,197 +33,218 @@ export interface SheetProps {
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-/** The white printable sheet. Same layout as the reference app's printed quotation. */
+const UNIT_SHORT: Record<string, string> = { SQFT: "sft", PIECE: "pcs", ROLL: "roll", BOX: "box", RFT: "rft", JOB: "job", TRIP: "trip", SET: "set" };
+const unitShort = (u: string) => UNIT_SHORT[u] ?? u.toLowerCase();
+
+const BLUE = "text-[#1d5f8a]"; // header / date blue taken from the printed pad
+const CELL = "border border-slate-700";
+
+/** The white printable sheet — replicates the shop's printed pad (Decor Culture quotation layout). */
 export function Sheet(p: SheetProps) {
   const { db } = useStore();
   const s: Settings = db.settings;
-  const blank = Math.max(0, s.blankRows - (p.items?.length ?? 0) + 1);
+  const items = p.items ?? [];
+  const blank = Math.max(0, (s.tableRows || 11) - items.length);
+  const showTitle = s.showDocTitle || !!p.body;
+  const brand = s.shortName || s.shopName;
+
   return (
-    <div className="relative p-8 sm:p-12 font-sans text-slate-900 bg-white print:p-0">
+    <div className="relative px-10 py-10 sm:px-12 font-doc text-slate-900 bg-white print:p-0 print:py-0">
       {p.watermark && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
           <span className="text-[90px] font-black text-red-600/10 rotate-[-25deg] tracking-widest">{p.watermark}</span>
         </div>
       )}
-      <div className="text-center pb-4">
-        <div className="flex flex-col items-center justify-center">
-          <ShopLogo className="h-20 w-20" textSize="text-3xl" />
-          {!s.logo && <p className="text-2xl font-black tracking-tight text-sky-950 mt-1">{s.shopName}</p>}
-          {s.tagline && <p className="text-[11px] text-slate-500 font-medium tracking-wide mt-1">{s.tagline}</p>}
-        </div>
-        <h2 className="text-lg sm:text-xl font-bold text-sky-900 mt-2 tracking-tight">{s.address}</h2>
-        {s.phones && <p className="text-xs sm:text-sm font-semibold text-sky-950 mt-0.5">Phone : {s.phones}</p>}
-        {(s.website || s.email) && <p className="text-xs sm:text-sm font-semibold text-sky-950">{[s.website, s.email].filter(Boolean).join(" • ")}</p>}
-        {s.vatBin && <p className="text-[11px] text-slate-600 font-mono">BIN: {s.vatBin}</p>}
-      </div>
 
-      <div className="flex items-center justify-center gap-3 my-2">
-        <span className="h-px flex-1 bg-sky-800/40" />
-        <span className="px-4 py-1 rounded-full border-2 border-sky-900 text-sky-950 text-xs font-black tracking-[0.2em] uppercase">{p.docTitle}</span>
-        <span className="h-px flex-1 bg-sky-800/40" />
-      </div>
-
-      <div className="flex justify-between items-end gap-4 border-b border-sky-800 pb-2 mt-3 text-sm font-medium">
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex items-start gap-1.5">
-            <span className="font-bold text-slate-900">To:</span>
-            <span className="font-semibold text-slate-800">
-              {p.customer?.name ?? "Walk-in Customer"}
-              {p.customer?.address ? `, ${p.customer.address}` : ""}
-            </span>
-          </div>
-          {p.customer?.phone && <div className="text-xs text-slate-600">Phone: {p.customer.phone}{p.customer.bin ? ` • BIN: ${p.customer.bin}` : ""}</div>}
-          {p.subject && (
-            <div className="text-xs text-slate-700">
-              <span className="font-bold">Subject:</span> {p.subject}
-            </div>
+      {/* Header */}
+      <div className="text-center">
+        <div className="flex flex-col items-center">
+          <ShopLogo className="h-[104px]" textSize="text-4xl" />
+          {!s.logo && (
+            <>
+              <p className="text-3xl font-bold tracking-tight text-[#1d5f8a] mt-1">{s.shopName}</p>
+              {s.tagline && <p className="text-[11px] text-[#1d5f8a] font-medium">{s.tagline}</p>}
+            </>
           )}
         </div>
-        <div className="text-right text-xs space-y-0.5 shrink-0">
-          <div className="font-semibold text-sky-950">
-            No: <span className="font-mono font-bold">{p.number}</span>
-          </div>
-          <div className="font-semibold text-sky-950">
-            Date: <span className="font-mono">{prettyDate(p.date)}</span>
-          </div>
-          {p.meta?.map((m) => (
-            <div key={m.label} className="font-semibold text-sky-950">
-              {m.label}: <span className="font-mono">{m.value}</span>
+        <h2 className={cls("text-[22px] font-semibold mt-2 leading-tight", BLUE)}>{s.address}</h2>
+        {s.phones && <p className={cls("text-[17px] font-semibold mt-1", BLUE)}>Phone : {s.phones}</p>}
+        {s.website && <p className={cls("text-[15px] font-semibold", BLUE)}>{s.website}</p>}
+        {s.vatBin && <p className="text-[11px] text-slate-600">BIN: {s.vatBin}</p>}
+      </div>
+      <div className="border-b border-[#1d3b55] mt-2" />
+
+      {showTitle && (
+        <div className="flex items-center justify-center mt-3">
+          <span className="px-4 py-0.5 rounded-full border-2 border-[#1d5f8a] text-[#1d5f8a] text-xs font-bold tracking-[0.2em] uppercase">{p.docTitle}</span>
+        </div>
+      )}
+
+      {/* To / Date */}
+      <div className="flex justify-between items-start gap-6 mt-3 min-h-[64px]">
+        <div className="text-[15px] min-w-0">
+          <div className="flex gap-2">
+            <span className="font-medium">To:</span>
+            <div className="leading-snug">
+              {p.customer && p.customer.id !== "c-walkin" ? (
+                <>
+                  <p className="font-semibold">{p.customer.name}</p>
+                  {p.customer.address && <p>{p.customer.address}</p>}
+                  {p.customer.phone && <p className="text-[13px]">Phone: {p.customer.phone}</p>}
+                </>
+              ) : (
+                <p className="font-semibold">{p.customer?.name === "Walk-in Cash Customer" ? "" : p.customer?.name}</p>
+              )}
+              {p.subject && <p className="text-[13px] text-slate-700">Subject: {p.subject}</p>}
             </div>
-          ))}
+          </div>
+        </div>
+        <div className={cls("text-right text-[17px] font-medium shrink-0", BLUE)}>
+          <p>Date:{prettyDate(p.date)}</p>
+          {showTitle && <p className="text-[13px] font-mono">No: {p.number}</p>}
+          {showTitle && p.meta?.map((m) => <p key={m.label} className="text-[13px]">{m.label}: {m.value}</p>)}
         </div>
       </div>
 
       {p.body}
 
+      {/* Items table */}
       {p.items && (
-        <div className="mt-4">
-          <table className="w-full border-collapse border border-slate-700 text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-slate-700 bg-white text-slate-900 font-bold">
-                <th className="border-r border-slate-700 py-2 px-2 w-16 text-center leading-tight">
-                  SL
-                  <br />
-                  NO
-                </th>
-                <th className="border-r border-slate-700 py-2 px-4 text-center">Description Of Work</th>
-                <th className="border-r border-slate-700 py-2 px-3 w-28 text-center">Quantity</th>
-                <th className="border-r border-slate-700 py-2 px-3 w-24 text-center">Rate</th>
-                <th className="py-2 px-4 w-32 text-center">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.items.map((e, i) => (
-                <tr key={e.id} className="border-b border-slate-700 h-9">
-                  <td className="border-r border-slate-700 py-1 px-2 text-center font-bold text-slate-900 text-sm">{i + 1}</td>
-                  <td className="border-r border-slate-700 py-1 px-3 font-medium text-slate-900">
+        <table className="w-full border-collapse text-[15px] mt-2">
+          <colgroup>
+            <col className="w-[8%]" />
+            <col className="w-[48%]" />
+            <col className="w-[13.5%]" />
+            <col className="w-[10%]" />
+            <col className="w-[13.5%]" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th className={cls(CELL, "py-2 px-2 text-left font-medium leading-tight")}>
+                SL
+                <br />
+                NO
+              </th>
+              <th className={cls(CELL, "py-2 px-4 text-center font-medium")}>Description Of Work</th>
+              <th className={cls(CELL, "py-2 px-2 text-center font-medium")}>Quantity</th>
+              <th className={cls(CELL, "py-2 px-2 text-center font-medium")}>Rate</th>
+              <th className={cls(CELL, "py-2 px-2 text-center font-medium")}>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((e, i) => {
+              const placeholder = !e.quantity && !e.unitPrice;
+              const lump = e.unit === "LUMP"; // amount-only line (e.g. transport)
+              return (
+                <tr key={e.id} className="h-[37px]">
+                  <td className={cls(CELL, "px-3 text-lg font-semibold")}>{i + 1}</td>
+                  <td className={cls(CELL, "px-3")}>
                     {e.description}
-                    {e.lineDiscount > 0 && <span className="text-[11px] text-emerald-700 font-semibold ml-2">(Discount: −{fmt(e.lineDiscount)} tk)</span>}
+                    {e.lineDiscount > 0 && <span className="text-[12px] text-emerald-700 ml-2">(Discount: −{fmt(e.lineDiscount)} tk)</span>}
                   </td>
-                  <td className="border-r border-slate-700 py-1 px-3 text-center text-slate-800">
-                    {fmt(e.quantity)} {e.unit.toLowerCase()}
-                  </td>
-                  <td className="border-r border-slate-700 py-1 px-3 text-center text-slate-800">{fmt(e.unitPrice)} tk</td>
-                  <td className="py-1 px-3 text-right font-medium text-slate-900">{fmt(e.quantity * e.unitPrice - (e.lineDiscount || 0))} tk</td>
+                  <td className={cls(CELL, "px-3 text-center")}>{placeholder || lump ? "" : `${fmt(e.quantity)} ${unitShort(e.unit)}`}</td>
+                  <td className={cls(CELL, "px-2 text-center")}>{placeholder || lump ? "" : `${fmt(e.unitPrice)} tk`}</td>
+                  <td className={cls(CELL, "px-3 text-center")}>{placeholder ? "................" : `${fmt(e.quantity * e.unitPrice - (e.lineDiscount || 0))} tk`}</td>
                 </tr>
-              ))}
-              {Array.from({ length: blank }).map((_, i) => (
-                <tr key={`b${i}`} className="border-b border-slate-700 h-8">
-                  <td className="border-r border-slate-700 py-1 px-2 text-center font-bold text-slate-900 text-sm">{p.items!.length + i + 1}</td>
-                  <td className="border-r border-slate-700" />
-                  <td className="border-r border-slate-700" />
-                  <td className="border-r border-slate-700" />
-                  <td />
-                </tr>
-              ))}
-              {p.summary.map((r) => (
-                <tr key={r.label} className="border-b border-slate-700 h-8">
-                  <td colSpan={3} className="border-r border-slate-700" />
-                  <td
-                    className={cls(
-                      "border-r border-slate-700 px-3 py-1 text-left whitespace-nowrap",
-                      r.tone === "green" ? "font-semibold text-emerald-800" : r.tone === "normal" ? "font-semibold text-slate-700" : r.tone === "red" ? "font-bold text-red-700" : "font-bold text-slate-900",
-                    )}
-                  >
-                    {r.label}
-                  </td>
-                  <td
-                    className={cls(
-                      "px-3 py-1 text-right whitespace-nowrap",
-                      r.tone === "green" ? "font-semibold text-emerald-800" : r.tone === "normal" ? "font-medium text-slate-800" : r.tone === "red" ? "font-bold text-red-700" : "font-bold text-slate-900",
-                    )}
-                  >
-                    {r.value}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+            {Array.from({ length: blank }).map((_, i) => (
+              <tr key={`b${i}`} className="h-[35px]">
+                <td className={cls(CELL, "px-3 text-lg font-semibold")}>{items.length + i + 1}</td>
+                <td className={CELL} />
+                <td className={CELL} />
+                <td className={CELL} />
+                <td className={CELL} />
+              </tr>
+            ))}
+            {p.summary.map((r) => (
+              <tr key={r.label} className="h-[33px]">
+                <td className={CELL} />
+                <td className={CELL} />
+                <td className={cls(CELL, "px-2 whitespace-nowrap", r.tone === "green" ? "text-emerald-700" : r.tone === "red" ? "text-red-700 font-semibold" : "")}>{r.label}</td>
+                <td className={CELL} />
+                <td className={cls(CELL, "px-2 text-center whitespace-nowrap", r.tone === "green" ? "text-emerald-700" : r.tone === "red" ? "text-red-700 font-semibold" : "")}>{r.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
 
       {s.showAmountInWords && p.wordsAmount !== undefined && (
-        <p className="mt-3 text-xs text-slate-800">
-          <span className="font-bold">In Words:</span> <span className="italic">{amountInWords(p.wordsAmount)}</span>
+        <p className="mt-2 text-[13px]">
+          <span className="font-medium">In Words:</span> {amountInWords(p.wordsAmount)}
         </p>
       )}
 
-      {p.terms && (
-        <div className="mt-4 text-[11px] text-slate-700">
-          <p className="font-bold text-slate-900 text-xs mb-0.5">Terms &amp; Conditions</p>
-          <p className="whitespace-pre-line leading-relaxed">{p.terms}</p>
+      {p.terms && <p className="mt-2 text-[14px] leading-snug whitespace-pre-line text-slate-800">{p.terms}</p>}
+
+      {s.showBankOnPrint && (s.bankName || s.bankAccNo || s.mfsNumbers) && (
+        <div className="mt-3 text-[13px] leading-snug">
+          {s.bankName && <p className="font-semibold">{s.bankName}</p>}
+          {s.bankAccName && <p>{s.bankAccName}</p>}
+          {s.bankAccNo && <p className="font-mono font-semibold">{s.bankAccNo}</p>}
+          {s.bankBranch && <p>{s.bankBranch}</p>}
+          {s.mfsNumbers && <p>bKash/Nagad: {s.mfsNumbers}</p>}
         </div>
       )}
 
-      <div className="mt-8 pt-4 flex flex-col justify-between text-xs sm:text-sm">
-        <div className="flex justify-between items-start gap-4">
-          <div className="text-slate-800 leading-snug">
-            {s.bankName && <p className="font-bold text-slate-900 text-sm">{s.bankName}</p>}
-            {s.bankAccName && <p className="font-semibold text-slate-900">{s.bankAccName}</p>}
-            {s.bankAccNo && <p className="font-mono font-bold text-slate-900 text-base">{s.bankAccNo}</p>}
-            {s.bankBranch && <p className="text-slate-700">{s.bankBranch}</p>}
-            {s.mfsNumbers && <p className="text-slate-700 text-xs mt-1">bKash/Nagad: <span className="font-mono font-semibold">{s.mfsNumbers}</span></p>}
-          </div>
-          {s.showStamp && (
-            <div className="text-center">
-              <div className="inline-block relative mb-1">
-                <div className="w-16 h-16 rounded-full border-2 border-indigo-700 flex flex-col items-center justify-center text-indigo-700 font-bold text-[9px] leading-tight rotate-[-12deg] shadow-sm px-1 text-center">
-                  <span className="uppercase tracking-wider">{s.shortName || s.shopName}</span>
-                  <span className="text-[12px] -my-1">★</span>
-                  <span className="uppercase">{s.stampCity}</span>
-                </div>
+      {/* Stamp */}
+      <div className="flex justify-end pr-10 h-[72px] items-end relative z-10 -mb-3">
+        {s.showStamp &&
+          (s.stampImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={s.stampImage} alt="Seal" className="h-24 object-contain" style={{ width: "auto" }} />
+          ) : (
+            <div className="w-[88px] h-[88px] rounded-full border-[3px] border-double border-[#5b4bb7] flex flex-col items-center justify-center text-[#5b4bb7] font-bold leading-tight rotate-[-12deg] text-center">
+              <span className="text-[10px] uppercase tracking-wider px-1">{brand}</span>
+              <span className="text-[12px]">★</span>
+              <span className="text-[10px] uppercase">{s.stampCity}</span>
+            </div>
+          ))}
+      </div>
+
+      {/* Signatures */}
+      <div className="grid grid-cols-3 gap-10 text-[13px]">
+        <div>
+          <div className="border-t-2 border-dashed border-slate-500 w-3/4" />
+          <p className="mt-2 font-medium">{p.signLabels?.[0] ?? "Received by"}</p>
+        </div>
+        <div className="flex flex-col items-center">
+          <div className="border-t-2 border-dashed border-slate-500 w-3/4" />
+          <p className="mt-2 font-medium">{p.signLabels?.[1] ?? "Delivery"}</p>
+        </div>
+        <div className="flex flex-col items-center">
+          <div className="border-t-2 border-dashed border-slate-500 w-full" />
+          <p className="mt-2 font-medium">For {brand}</p>
+        </div>
+      </div>
+
+      {/* Footer: website + signatory */}
+      <div className="flex justify-between items-end mt-2">
+        <div>
+          {s.website && (
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-full bg-amber-400 text-white flex items-center justify-center">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M2 12h20" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                </svg>
+              </div>
+              <div className="leading-tight">
+                <p className="text-[8px] text-slate-600">Visit Website</p>
+                <p className="text-[11px] font-semibold">{s.website}</p>
               </div>
             </div>
           )}
         </div>
-        <div className="grid grid-cols-3 gap-6 pt-12 text-center text-xs text-slate-700">
-          <div>
-            <div className="border-t border-dashed border-slate-500 pt-1 font-medium">{p.signLabels?.[0] ?? "Received by"}</div>
-          </div>
-          <div>
-            <div className="border-t border-dashed border-slate-500 pt-1 font-medium">{p.signLabels?.[1] ?? "Delivery"}</div>
-          </div>
-          <div>
-            <div className="border-t border-dashed border-slate-500 pt-1 font-medium">For {s.shortName || s.shopName}</div>
-            {(s.signatoryName || s.signatoryTitle) && (
-              <div className="mt-2 text-center text-sky-950 font-sans">
-                {s.signatoryName && <p className="font-bold text-sm text-sky-900">{s.signatoryName}</p>}
-                {s.signatoryTitle && <p className="text-[11px] font-semibold">{s.signatoryTitle}</p>}
-                {s.signatoryPhone && <p className="text-[11px] font-mono">Phone : {s.signatoryPhone}</p>}
-              </div>
-            )}
-          </div>
-        </div>
-        {s.website && (
-          <div className="mt-6 flex items-center gap-2 text-slate-600 text-xs">
-            <div className="w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-[10px]">🌐</div>
-            <div className="text-[11px]">
-              <span className="text-slate-400 block text-[9px] uppercase font-bold">Visit Website</span>
-              <span className="font-semibold text-slate-800">{s.website}</span>
-            </div>
+        {(s.signatoryName || s.signatoryTitle) && (
+          <div className="text-center w-1/3">
+            {s.signatoryName && <p className={cls("text-[19px] font-semibold leading-tight", BLUE)}>{s.signatoryName}</p>}
+            {s.signatoryTitle && <p className="text-[13px] font-medium">{s.signatoryTitle}</p>}
+            {s.signatoryPhone && <p className={cls("text-[10px]", BLUE)}>Phone : {s.signatoryPhone}</p>}
           </div>
         )}
-        <p className="mt-4 text-center text-[10px] text-slate-400">This is a computer generated document.</p>
       </div>
     </div>
   );

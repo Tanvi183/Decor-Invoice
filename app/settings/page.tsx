@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const [preview, setPreview] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
+  const stampRef = useRef<HTMLInputElement>(null);
   const isOwner = me.role === "OWNER";
   const dirty = JSON.stringify(s) !== JSON.stringify(db.settings);
 
@@ -128,6 +129,30 @@ export default function SettingsPage() {
             {T("signatoryPhone", "Signatory Phone")}
             {T("stampCity", "Stamp City", "Dhaka")}
           </div>
+          <div className="flex items-center gap-4">
+            <div className="p-2 rounded-xl bg-white h-20 w-20 flex items-center justify-center">
+              {s.stampImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={s.stampImage} alt="Seal" className="max-h-16 max-w-16 object-contain" />
+              ) : (
+                <span className="text-[10px] text-slate-500 text-center">Drawn seal</span>
+              )}
+            </div>
+            <div className="space-y-2">
+              <input ref={stampRef} type="file" accept="image/*" hidden onChange={async (e) => e.target.files?.[0] && set("stampImage", await shrinkImage(e.target.files[0], 300))} />
+              <div className="flex gap-2">
+                <Btn size="sm" icon="upload" onClick={() => stampRef.current?.click()} disabled={!isOwner}>
+                  Upload Seal + Signature
+                </Btn>
+                {s.stampImage && (
+                  <Btn size="sm" variant="red" icon="trash" onClick={() => set("stampImage", "")} disabled={!isOwner}>
+                    Remove
+                  </Btn>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500">Scan or photograph your real round seal with signature (PNG, transparent background is best). It prints above “For {s.shortName || s.shopName}”.</p>
+            </div>
+          </div>
         </Panel>
 
         <Panel title="Document Defaults" subtitle="Validity, due dates, VAT and printed terms" icon="file-text" tone="indigo">
@@ -147,8 +172,8 @@ export default function SettingsPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Blank rows on print">
-              <input type="number" min={0} max={15} className={inputCls} value={s.blankRows} onChange={(e) => set("blankRows", Number(e.target.value))} disabled={!isOwner} />
+            <Field label="Table rows on print">
+              <input type="number" min={1} max={20} className={inputCls} value={s.tableRows} onChange={(e) => set("tableRows", Number(e.target.value))} disabled={!isOwner} />
             </Field>
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-slate-300">
@@ -157,6 +182,12 @@ export default function SettingsPage() {
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" className="accent-amber-500" checked={s.showAmountInWords} onChange={(e) => set("showAmountInWords", e.target.checked)} disabled={!isOwner} /> Print amount in words
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="accent-amber-500" checked={s.showDocTitle} onChange={(e) => set("showDocTitle", e.target.checked)} disabled={!isOwner} /> Print document title &amp; number (QUOTATION / INVOICE)
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="accent-amber-500" checked={s.showBankOnPrint} onChange={(e) => set("showBankOnPrint", e.target.checked)} disabled={!isOwner} /> Print bank / bKash details
             </label>
           </div>
           <Field label="Default Quotation Terms">
@@ -263,18 +294,19 @@ function PreviewSample({ settings, onClose }: { settings: Settings; onClose: () 
         date: today,
         meta: [{ label: "Valid until", value: "—" }],
         customer: db.customers[0],
-        subject: "Sample preview",
+        subject: "",
         items: [
-          { id: "a", description: "Floral Wallpaper (Roll 57 sqft)", quantity: 6, unit: "ROLL", unitPrice: 1300, lineDiscount: 0 },
-          { id: "b", description: "Wallpaper Installation Charge", quantity: 6, unit: "ROLL", unitPrice: 300, lineDiscount: 0 },
+          { id: "a", description: "SPC Floor with fitting", quantity: 700, unit: "SQFT", unitPrice: 210, lineDiscount: 0 },
+          { id: "b", description: "Transport cost", quantity: 0, unit: "TRIP", unitPrice: 0, lineDiscount: 0 },
         ],
         summary: [
-          { label: "Total Tk", value: "9,600 tk", tone: "bold" },
-          { label: "Advance Tk (50%)", value: "4,800 tk", tone: "bold" },
-          { label: "Balance Tk", value: "4,800 tk", tone: "bold" },
+          { label: "Total Tk", value: "147,000 tk", tone: "bold" },
+          { label: "Advance Tk", value: "", tone: "bold" },
+          { label: "Balance Tk", value: "", tone: "bold" },
         ],
-        wordsAmount: 9600,
+        wordsAmount: 147000,
         terms: db.settings.quoteTerms,
+        // sample mirrors the shop pad: one product line + transport placeholder
       }}
     />
   );
