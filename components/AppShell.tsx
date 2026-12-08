@@ -8,6 +8,7 @@ import { CommandPalette } from "./CommandPalette";
 import { confirmDialog, toast } from "./dialogs";
 import { useStore } from "@/lib/store";
 import { cls } from "@/lib/format";
+import { toggleTheme, useTheme } from "@/lib/theme";
 
 export const NAV = [
   { href: "/", label: "Dashboard", icon: "chart" },
@@ -45,6 +46,7 @@ export function ShopLogo({ className = "h-9 w-9", textSize = "text-lg" }: { clas
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { db, me, fy, today, setCurrentUser, clearTransactions, cloud, syncStatus, syncError, signOut } = useStore();
   const pathname = usePathname();
+  const theme = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [palette, setPalette] = useState(false);
   const prevStatus = useRef(syncStatus);
@@ -147,6 +149,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Icon name="search" size={14} />
                 <span className="hidden lg:inline">Search…</span>
                 <kbd className="hidden lg:inline text-[10px] font-mono text-slate-500 border border-slate-700 rounded px-1.5 py-0.5">Ctrl K</kbd>
+              </button>
+              <button
+                onClick={toggleTheme}
+                className="p-2 rounded-lg bg-slate-800/80 border border-slate-700/60 text-slate-300 hover:text-white hover:border-slate-600 transition-colors"
+                aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+                title={theme === "light" ? "Dark mode" : "Light mode"}
+              >
+                <Icon name={theme === "light" ? "moon" : "sun"} size={15} />
               </button>
               <button onClick={() => setPalette(true)} className="md:hidden p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700" aria-label="Search">
                 <Icon name="search" size={15} />

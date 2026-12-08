@@ -83,6 +83,11 @@ export function DocumentForm({
     touch();
     const p = db.products.find((x) => x.id === pid);
     if (!p) return;
+    // The product's VAT % is honoured: the document's single VAT rate is raised to match (still editable).
+    if (p.vatRate > vatRate) {
+      setVatRate(p.vatRate);
+      toast(`VAT set to ${p.vatRate}% because of "${p.name}"`, "info");
+    }
     const price = useDealer && p.dealerPrice > 0 ? p.dealerPrice : p.price;
     setItems((l) => [...l, { id: uid("l"), productId: p.id, description: p.name, quantity: 1, unit: p.unit, unitPrice: price, lineDiscount: 0 }]);
     setProductQuery("");

@@ -7,6 +7,7 @@ import { NAV } from "./AppShell";
 import { customerName, docTotals, useStore } from "@/lib/store";
 import { sendHandoff, type Handoff } from "@/lib/handoff";
 import { cls, money } from "@/lib/format";
+import { toggleTheme } from "@/lib/theme";
 
 interface Cmd {
   id: string;
@@ -38,6 +39,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       { id: "a-inv", group: "Actions", label: "New Invoice / Cash Memo", kw: "bill create add inv", icon: "receipt", run: () => go("/invoices", { page: "invoices", open: "INV" }) },
       { id: "a-pay", group: "Actions", label: "Record Payment", kw: "receipt new add collect money", icon: "card", run: () => go("/payments", { page: "payments", open: "PAY" }) },
       { id: "a-cust", group: "Actions", label: "Add New Customer", kw: "client create new", icon: "users", run: () => go("/customers", { page: "customers", open: "CUST" }) },
+      { id: "a-theme", group: "Actions", label: "Toggle Light / Dark Mode", kw: "theme appearance switch", icon: "sun", run: () => toggleTheme() },
       { id: "a-prod", group: "Actions", label: "Add Product", kw: "item catalog create new", icon: "package", run: () => go("/products", { page: "products", open: "PROD" }) },
     ];
     const pages: Cmd[] = NAV.map((n) => ({ id: "p" + n.href, group: "Pages", label: n.label, icon: n.icon, run: () => go(n.href) }));

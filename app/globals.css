@@ -114,3 +114,70 @@ select option {
     box-shadow: none !important;
   }
 }
+
+/* ================= Light theme (screen only — print is never affected) =================
+   The whole UI is written with the slate scale, so light mode simply flips that scale.
+   Documents (.theme-paper) keep the original scale so they look identical in both modes. */
+@media screen {
+  html.light {
+    color-scheme: light;
+    --color-slate-950: #eef2f7;
+    --color-slate-900: #ffffff;
+    --color-slate-800: #e5eaf1;
+    --color-slate-700: #cbd5e1;
+    --color-slate-600: #94a3b8;
+    --color-slate-500: #64748b;
+    --color-slate-400: #475569;
+    --color-slate-300: #334155;
+    --color-slate-200: #1e293b;
+    --color-slate-100: #0f172a;
+    --color-slate-50: #020617;
+  }
+  html.light body {
+    background-image: radial-gradient(ellipse 80% 80% at 50% -20%, rgb(255 255 255 / 0.9), rgb(238 242 247 / 1));
+  }
+  html.light select option {
+    background: #fff;
+    color: #0f172a;
+  }
+  .theme-paper {
+    --color-slate-50: oklch(98.4% 0.003 247.858);
+    --color-slate-100: oklch(96.8% 0.007 247.896);
+    --color-slate-200: oklch(92.9% 0.013 255.508);
+    --color-slate-300: oklch(86.9% 0.022 252.894);
+    --color-slate-400: oklch(70.4% 0.04 256.788);
+    --color-slate-500: oklch(55.4% 0.046 257.417);
+    --color-slate-600: oklch(44.6% 0.043 257.281);
+    --color-slate-700: oklch(37.2% 0.044 257.287);
+    --color-slate-800: oklch(27.9% 0.041 260.031);
+    --color-slate-900: oklch(20.8% 0.042 265.755);
+    --color-slate-950: oklch(12.9% 0.042 264.695);
+  }
+
+  /* White text sits on page surfaces (→ dark) but must stay white on solid coloured buttons. */
+  html.light .text-white:not([class*="bg-amber-"], [class*="bg-emerald-"], [class*="bg-indigo-"], [class*="bg-red-"], [class*="bg-orange-"], [class*="bg-sky-"], [class*="bg-rose-"]) {
+    color: #0f172a;
+  }
+  html.light .hover\:text-white:hover { color: #0f172a; }
+  /* Text that sits on solid amber (primary buttons, active tab) stays dark. */
+  html.light .text-slate-950 { color: #020617; }
+  html.light .theme-paper .text-white { color: #fff; }
+
+  /* Pastel accent text is unreadable on white — use deeper shades. */
+  html.light .text-amber-100, html.light .text-amber-200 { color: #92400e; }
+  html.light .text-amber-300, html.light .text-amber-400 { color: #b45309; }
+  html.light .text-emerald-300, html.light .text-emerald-400 { color: #047857; }
+  html.light .text-red-200, html.light .text-red-300, html.light .text-red-400 { color: #b91c1c; }
+  html.light .text-indigo-300, html.light .text-indigo-400 { color: #4338ca; }
+  html.light .text-sky-300, html.light .text-sky-400 { color: #0369a1; }
+  html.light .text-orange-200, html.light .text-orange-300, html.light .text-orange-400 { color: #c2410c; }
+  html.light .hover\:text-amber-300:hover { color: #92400e; }
+  html.light .skeleton { background: linear-gradient(90deg, rgb(226 232 240 / 0.7) 25%, rgb(203 213 225 / 0.7) 50%, rgb(226 232 240 / 0.7) 75%); background-size: 200% 100%; }
+  html.light ::selection { background: #f59e0b; color: #020617; }
+}
+
+@media screen {
+  html.light .text-amber-100\/70 { color: #92400e; }
+  html.light .text-amber-300\/80 { color: #92400e; }
+  html.light .text-red-300\/80 { color: #b91c1c; }
+}

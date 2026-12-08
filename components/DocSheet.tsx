@@ -51,7 +51,7 @@ export function Sheet(p: SheetProps) {
   const brand = s.shortName || s.shopName;
 
   return (
-    <div className="relative px-10 py-10 sm:px-12 font-doc text-slate-900 bg-white print:p-0 print:py-0">
+    <div className="relative px-10 py-10 sm:px-12 font-doc theme-paper text-slate-900 bg-white print:p-0 print:py-0">
       {p.watermark && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
           <span className="text-[90px] font-black text-red-600/10 rotate-[-25deg] tracking-widest">{p.watermark}</span>
@@ -292,7 +292,7 @@ export function DocViewer({
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto print:hidden" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div className="bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[96vh]">
+        <div className="theme-paper bg-white text-slate-900 rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[96vh]">
           <div className="px-6 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold">{sheet.docTitle}</span>
