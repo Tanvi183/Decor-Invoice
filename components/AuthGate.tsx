@@ -185,11 +185,11 @@ function Login() {
       </form>
       <div className="flex justify-between text-[11px]">
         {mode !== "signin" ? (
-          <button className="text-amber-400 hover:text-amber-300" onClick={() => setMode("signin")}>← Back to sign in</button>
+          <button className="text-amber-400 hover:text-amber-300 py-2 px-1 -my-2" onClick={() => setMode("signin")}>← Back to sign in</button>
         ) : (
           <>
-            <button className="text-amber-400 hover:text-amber-300" onClick={() => setMode("signup")}>Create an account</button>
-            <button className="text-slate-400 hover:text-white" onClick={() => setMode("forgot")}>Forgot password?</button>
+            <button className="text-amber-400 hover:text-amber-300 py-2 px-1 -my-2" onClick={() => setMode("signup")}>Create an account</button>
+            <button className="text-slate-400 hover:text-white py-2 px-1 -my-2" onClick={() => setMode("forgot")}>Forgot password?</button>
           </>
         )}
       </div>

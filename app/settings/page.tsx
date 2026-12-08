@@ -213,8 +213,8 @@ export default function SettingsPage() {
           <div className="space-y-2">
             {s.staff.map((u) => (
               <div key={u.id} className="grid grid-cols-[1fr_130px_32px] gap-2 items-center">
-                <input className={inputCls} value={u.name} onChange={(e) => setStaff(u.id, { name: e.target.value })} disabled={!isOwner} />
-                <select className={inputCls} value={u.role} onChange={(e) => setStaff(u.id, { role: e.target.value as Role })} disabled={!isOwner}>
+                <input aria-label="Staff name" className={inputCls} value={u.name} onChange={(e) => setStaff(u.id, { name: e.target.value })} disabled={!isOwner} />
+                <select aria-label="Staff role" className={inputCls} value={u.role} onChange={(e) => setStaff(u.id, { role: e.target.value as Role })} disabled={!isOwner}>
                   {ROLES.map((r) => (
                     <option key={r}>{r}</option>
                   ))}
@@ -237,7 +237,7 @@ export default function SettingsPage() {
           <div className="grid grid-cols-4 gap-2 pt-2">
             {ROLES.map((r) => (
               <Field key={r} label={`${r} max %`}>
-                <input type="number" min={0} max={100} className={inputCls} value={s.discountCaps[r]} onChange={(e) => set("discountCaps", { ...s.discountCaps, [r]: Number(e.target.value) })} disabled={!isOwner} />
+                <input aria-label={`${r} discount limit (%)`} type="number" min={0} max={100} className={inputCls} value={s.discountCaps[r]} onChange={(e) => set("discountCaps", { ...s.discountCaps, [r]: Number(e.target.value) })} disabled={!isOwner} />
               </Field>
             ))}
           </div>

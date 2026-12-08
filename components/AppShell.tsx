@@ -85,10 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Tab title follows the page
-  useEffect(() => {
-    const label = NAV.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)))?.label;
-    document.title = `${label ? label + " · " : ""}${s.shopName}`;
-  }, [pathname, s.shopName]);
+  const pageLabel = NAV.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)))?.label;
 
   // Tell the user when the connection comes back
   useEffect(() => {
@@ -121,6 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <title>{`${pageLabel ? pageLabel + " · " : ""}${s.shopName}`}</title>
       <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 text-white shadow-xl shadow-slate-950/20 print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">

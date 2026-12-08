@@ -109,7 +109,7 @@ export default function ReportsPage() {
 
       <div className="print-dark-fix space-y-5">
         <div className="hidden print:block">
-          <h1 className="text-xl font-black">{db.settings.shopName} — {TABS.find((t) => t[0] === tab)?.[1]}</h1>
+          <p className="text-xl font-black">{db.settings.shopName} — {TABS.find((t) => t[0] === tab)?.[1]}</p>
           <p className="text-xs">
             {tab === "AGING" ? `As of ${prettyDate(today)}` : `Period: ${prettyDate(from)} to ${prettyDate(to)}`}
             {db.settings.vatBin && ` • BIN: ${db.settings.vatBin}`}

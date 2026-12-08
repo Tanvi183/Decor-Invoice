@@ -232,7 +232,7 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">
         <Icon name="search" size={14} />
       </span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cls(inputCls, "pl-9")} />
+      <input aria-label={placeholder} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cls(inputCls, "pl-9")} />
     </div>
   );
 }

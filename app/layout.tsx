@@ -10,7 +10,6 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Decor Culture — Quotation, Invoice & Billing System",
   description: "Quotation, Proforma, Invoicing and Collection Management for your shop",
 };
 
