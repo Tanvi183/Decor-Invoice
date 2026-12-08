@@ -241,6 +241,23 @@ create policy activity_select on public.activity for select using (public.is_mem
 drop policy if exists activity_insert on public.activity;
 create policy activity_insert on public.activity for insert with check (public.is_member(shop_id));
 
+-- Table privileges: newer Supabase projects don't grant access to new tables automatically.
+-- Signed-in users get table access (rows are still filtered by the RLS policies above);
+-- anonymous visitors get nothing.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.shops, public.shop_members, public.shop_invites, public.shop_counters,
+  public.customers, public.products, public.quotations, public.invoices,
+  public.payments, public.credit_notes, public.activity
+  to authenticated;
+revoke all on
+  public.shops, public.shop_members, public.shop_invites, public.shop_counters,
+  public.customers, public.products, public.quotations, public.invoices,
+  public.payments, public.credit_notes, public.activity
+  from anon;
+grant execute on function public.is_member(uuid) to authenticated;
+grant execute on function public.member_role(uuid) to authenticated;
+
 -- RPC permissions
 revoke all on function public.create_shop(text, jsonb, text) from public, anon;
 revoke all on function public.accept_invites() from public, anon;
