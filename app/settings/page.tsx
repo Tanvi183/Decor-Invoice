@@ -5,6 +5,7 @@ import { Btn, Field, PageHeader, Panel, inputCls } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { ShopLogo } from "@/components/AppShell";
 import { DocViewer } from "@/components/DocSheet";
+import { TeamPanel } from "@/components/TeamPanel";
 import { useStore } from "@/lib/store";
 import { cls, todayISO } from "@/lib/format";
 import type { DB, Role, Settings, Staff } from "@/lib/types";
@@ -29,7 +30,7 @@ async function shrinkImage(file: File, max = 480): Promise<string> {
 }
 
 export default function SettingsPage() {
-  const { db, me, updateSettings, replaceDB, clearTransactions, factoryReset } = useStore();
+  const { db, me, updateSettings, replaceDB, clearTransactions, factoryReset, cloud } = useStore();
   const [s, setS] = useState<Settings>(structuredClone(db.settings));
   const [preview, setPreview] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -198,7 +199,15 @@ export default function SettingsPage() {
           </Field>
         </Panel>
 
-        <Panel title="Staff & Discount Limits" subtitle="Quotes above a role's limit need Owner/Manager approval" icon="shield" tone="red">
+        <Panel
+          title={cloud ? "Team & Discount Limits" : "Staff & Discount Limits"}
+          subtitle={cloud ? "Staff log in with their own e-mail and password" : "Quotes above a role's limit need Owner/Manager approval"}
+          icon="shield"
+          tone="red"
+        >
+          {cloud ? (
+            <TeamPanel />
+          ) : (
           <div className="space-y-2">
             {s.staff.map((u) => (
               <div key={u.id} className="grid grid-cols-[1fr_130px_32px] gap-2 items-center">
@@ -222,6 +231,7 @@ export default function SettingsPage() {
               Add Staff
             </Btn>
           </div>
+          )}
           <div className="grid grid-cols-4 gap-2 pt-2">
             {ROLES.map((r) => (
               <Field key={r} label={`${r} max %`}>
@@ -229,11 +239,11 @@ export default function SettingsPage() {
               </Field>
             ))}
           </div>
-          <p className="text-[11px] text-slate-500">Note: the staff switcher is for convenience, not security. Anyone with this browser can switch users.</p>
+          {!cloud && <p className="text-[11px] text-slate-500">Note: the staff switcher is for convenience, not security. Anyone with this browser can switch users. Connect Supabase for real logins.</p>}
         </Panel>
       </div>
 
-      <Panel title="Data & Backup" subtitle="Your data lives in this browser only — download a backup regularly" icon="save" tone="sky">
+      <Panel title="Data & Backup" subtitle={cloud ? "Your data is stored online in Supabase — a backup file is still a good idea" : "Your data lives in this browser only — download a backup regularly"} icon="save" tone="sky">
         <div className="flex flex-wrap gap-2.5">
           <Btn variant="emerald" icon="download" onClick={backup}>
             Download Backup (.json)
@@ -245,6 +255,7 @@ export default function SettingsPage() {
           <Btn variant="red" icon="trash" disabled={!isOwner} onClick={() => confirm("Delete ALL quotations, invoices, payments and credit notes? Customers, products and settings are kept.") && clearTransactions()}>
             Clear Transactions
           </Btn>
+          {!cloud && (
           <Btn
             variant="red"
             icon="alert"
@@ -258,6 +269,7 @@ export default function SettingsPage() {
           >
             Factory Reset
           </Btn>
+          )}
         </div>
         <p className={cls("text-[11px]", db.invoices.length ? "text-amber-300/80" : "text-slate-500")}>
           {db.quotations.length} quotations • {db.invoices.length} invoices • {db.payments.length} receipts • {db.customers.length} customers • {db.products.length} products

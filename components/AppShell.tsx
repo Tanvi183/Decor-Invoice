@@ -41,7 +41,7 @@ export function ShopLogo({ className = "h-9 w-9", textSize = "text-lg" }: { clas
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { db, me, fy, today, setCurrentUser, clearTransactions } = useStore();
+  const { db, me, fy, today, setCurrentUser, clearTransactions, cloud, syncStatus, syncError, signOut } = useStore();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const s = db.settings;
@@ -97,11 +97,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
               <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
-                <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <div
+                  title={!cloud ? "Local mode — data is saved in this browser only" : syncStatus === "synced" ? "All changes saved online" : syncStatus === "syncing" ? "Saving…" : syncStatus === "offline" ? "Offline — changes will upload when you reconnect" : `Sync problem: ${syncError}`}
+                  className={cls(
+                    "w-2 h-2 rounded-full shrink-0",
+                    !cloud ? "bg-slate-500" : syncStatus === "synced" ? "bg-emerald-400 animate-pulse" : syncStatus === "syncing" ? "bg-amber-400 animate-ping" : "bg-red-500",
+                  )}
+                />
                 <div className="hidden sm:flex flex-col text-right">
                   <span className="text-xs font-semibold text-slate-200">{me.name}</span>
                   <span className="text-[10px] text-amber-400 uppercase tracking-wider font-mono font-medium">{me.role}</span>
                 </div>
+                {cloud ? (
+                  <button
+                    onClick={() => void signOut()}
+                    title={`Signed in as ${cloud.member.email} — click to sign out`}
+                    className="flex items-center gap-1 text-xs text-slate-300 hover:text-red-300 pl-2 border-l border-slate-700 ml-1 py-1"
+                  >
+                    Sign out
+                  </button>
+                ) : (
                 <select
                   aria-label="Switch Staff Role"
                   value={me.id}
@@ -114,11 +129,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </option>
                   ))}
                 </select>
+                )}
               </div>
               <button
                 title="Clear all transaction data"
                 onClick={() => {
                   if (me.role !== "OWNER") return alert("Only the OWNER can clear transaction data.");
+                  if (cloud && !confirm("This deletes the data for EVERY device and staff member of this shop. Continue?")) return;
                   if (confirm("Delete ALL quotations, invoices, payments and credit notes?\n\nCustomers, products and settings are kept. Tip: download a backup from Settings first.")) clearTransactions();
                 }}
                 className="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors border border-slate-700"
@@ -142,7 +159,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:max-w-none">{children}</main>
       <footer className="print:hidden border-t border-slate-800/60 py-5 text-center text-[11px] text-slate-500">
-        {s.shopName} • Quotation, Invoice &amp; Billing System • Data is saved in this browser — back it up from Settings.
+        {s.shopName} • Quotation, Invoice &amp; Billing System •{" "}
+        {cloud ? `Signed in as ${cloud.member.email} • data is saved online` : "Local mode: data is saved in this browser only. Back it up from Settings."}
       </footer>
     </>
   );

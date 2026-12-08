@@ -18,6 +18,7 @@ import type {
 } from "./types";
 import { addDays, calcTotals, daysBetween, discountPercent, fiscalYear, round2, todayISO, uid } from "./format";
 import { freshDB } from "./seed";
+import { CloudSync, ROLE_TITLE, loadShop, rebase, pendingNumbers, type CloudInfo, type SyncStatus } from "./cloud";
 
 const KEY = "shop-billing-db-v1";
 
@@ -142,12 +143,34 @@ interface StoreApi {
   clearTransactions: () => void;
   factoryReset: () => void;
   needsApproval: (t: Totals) => boolean;
+  /** Set when signed in to Supabase; null in local (this-browser-only) mode. */
+  cloud: CloudInfo | null;
+  syncStatus: SyncStatus;
+  syncError: string;
+  signOut: () => Promise<void>;
 }
 
 const Ctx = createContext<StoreApi | null>(null);
 
 /** Latest DB, read synchronously by mutations so chained actions always see fresh data (single provider per app). */
 let latest: DB | null = null;
+/** Active cloud sync engine (cloud mode only). */
+let sync: CloudSync | null = null;
+
+const cacheKey = (shopId: string) => `shop-cache-v1-${shopId}`;
+
+function saveCache(cloud: CloudInfo) {
+  if (!latest || !sync) return;
+  try {
+    localStorage.setItem(cacheKey(cloud.shopId), JSON.stringify({ db: latest, base: sync.base }));
+  } catch {
+    /* cache is best-effort */
+  }
+}
+
+export function clearShopCaches() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith("shop-cache-v1-")) localStorage.removeItem(k);
+}
 
 function migrate(raw: unknown): DB {
   const base = freshDB();
@@ -162,12 +185,16 @@ function migrate(raw: unknown): DB {
   };
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({ children, cloud = null }: { children: React.ReactNode; cloud?: CloudInfo | null }) {
   const [db, setDb] = useState<DB | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("synced");
+  const [syncError, setSyncError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [draftSeed, setDraftSeed] = useState<DraftSeed>(null);
   const [today, setToday] = useState("");
 
   useEffect(() => {
+    if (cloud) return startCloud(cloud);
     let loaded: DB;
     try {
       const s = localStorage.getItem(KEY);
@@ -188,7 +215,74 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+
+    function startCloud(info: CloudInfo) {
+      let cancelled = false;
+      const patch = (fn: (cur: DB, base: DB) => void) => {
+        if (!latest || !sync) return;
+        const next = structuredClone(latest);
+        fn(next, sync.base);
+        latest = next;
+        setDb(next);
+        saveCache(info);
+      };
+      const onStatus = (s: SyncStatus, err?: string) => {
+        setSyncStatus(s);
+        setSyncError(err ?? "");
+      };
+      const onOnline = () => sync?.schedule(0);
+      window.addEventListener("online", onOnline);
+      const onLeave = (e: BeforeUnloadEvent) => {
+        if (sync?.hasPending()) e.preventDefault();
+      };
+      window.addEventListener("beforeunload", onLeave);
+
+      (async () => {
+        let current: DB;
+        let base: DB;
+        let cached: { db: DB; base: DB } | null = null;
+        try {
+          const raw = localStorage.getItem(cacheKey(info.shopId));
+          cached = raw ? JSON.parse(raw) : null;
+        } catch {
+          cached = null;
+        }
+        try {
+          base = migrate(await loadShop(info.client, info.shopId, freshDB()));
+          current = base;
+          // Re-apply edits made offline that never reached the server.
+          if (cached) {
+            const probe = new CloudSync(info, cached.base, () => cached!.db, () => {}, () => {});
+            if (probe.hasPending()) current = migrate(rebase(base, cached.base, cached.db));
+          }
+        } catch (e) {
+          if (!cached) {
+            if (!cancelled) setLoadError((e as Error).message || "Could not reach the server.");
+            return;
+          }
+          current = migrate(cached.db);
+          base = migrate(cached.base);
+          onStatus("offline");
+        }
+        if (cancelled) return;
+        latest = current;
+        sync = new CloudSync(info, base, () => latest!, patch, onStatus, (msg) => setTimeout(() => alert(msg), 0));
+        sync.subscribe();
+        setDb(current);
+        setToday(todayISO());
+        sync.schedule(0);
+      })();
+
+      return () => {
+        cancelled = true;
+        window.removeEventListener("online", onOnline);
+        window.removeEventListener("beforeunload", onLeave);
+        sync?.stop();
+        sync = null;
+        latest = null;
+      };
+    }
+  }, [cloud]);
 
   /** Apply a mutation to the latest DB synchronously, persist and re-render. */
   const mutate = useCallback(<T,>(fn: (d: DB) => T, log?: string): T => {
@@ -197,11 +291,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const next: DB = structuredClone(cur);
     const result = fn(next);
     if (log) {
-      const me = next.settings.staff.find((s) => s.id === next.currentUserId);
-      next.activity = [{ id: uid("a"), at: new Date().toISOString(), user: me?.name ?? "—", text: log }, ...next.activity].slice(0, 200);
+      const who = cloud ? cloud.member.name : next.settings.staff.find((s) => s.id === next.currentUserId)?.name;
+      next.activity = [{ id: uid("a"), at: new Date().toISOString(), user: who ?? "—", text: log }, ...next.activity].slice(0, 200);
     }
     latest = next;
     setDb(next);
+    if (cloud) {
+      saveCache(cloud);
+      sync?.schedule();
+      return result;
+    }
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
     } catch (e) {
@@ -209,18 +308,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       console.error(e);
     }
     return result;
-  }, []);
+  }, [cloud]);
 
   const api = useMemo<StoreApi | null>(() => {
     if (!db || !today) return null;
     const fy = fiscalYear(today);
-    const me = db.settings.staff.find((s) => s.id === db.currentUserId) ?? db.settings.staff[0];
+    const me: Staff = cloud
+      ? { id: cloud.member.userId, name: cloud.member.name, role: cloud.member.role, title: ROLE_TITLE[cloud.member.role] }
+      : (db.settings.staff.find((s) => s.id === db.currentUserId) ?? db.settings.staff[0]);
     const now = () => new Date().toISOString();
 
     const nextNumber = (d: DB, prefix: string) => {
       const key = `${prefix}-${fy.code}`;
       d.counters[key] = (d.counters[key] ?? 0) + 1;
-      return `${key}-${String(d.counters[key]).padStart(5, "0")}`;
+      const num = `${key}-${String(d.counters[key]).padStart(5, "0")}`;
+      if (cloud) pendingNumbers.add(num); // server assigns the final, gap-free number
+      return num;
     };
 
     const needsApproval = (t: Totals) => {
@@ -236,6 +339,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       draftSeed,
       setDraftSeed,
       needsApproval,
+      cloud,
+      syncStatus,
+      syncError,
+      signOut: async () => {
+        if (!cloud) return;
+        if (sync?.hasPending() && !confirm("Some changes have not reached the server yet. Sign out anyway? (They will be lost.)")) return;
+        clearShopCaches();
+        await cloud.client.auth.signOut();
+      },
       setCurrentUser: (id) => mutate((d) => void (d.currentUserId = id)),
       updateSettings: (patch) => mutate((d) => void (d.settings = { ...d.settings, ...patch }), "Updated shop settings"),
 
@@ -531,19 +643,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           Object.assign(d, m);
         }, "Restored data from backup"),
 
-      clearTransactions: () =>
+      clearTransactions: () => {
         mutate((d) => {
           d.quotations = [];
           d.invoices = [];
           d.payments = [];
           d.creditNotes = [];
           d.counters = {};
-        }, "Cleared all transaction data"),
+        }, "Cleared all transaction data");
+        if (cloud) void cloud.client.rpc("reset_counters", { p_shop: cloud.shopId }).then(({ error }) => error && alert("Could not reset numbering: " + error.message));
+      },
 
-      factoryReset: () =>
+      factoryReset: () => {
+        if (cloud) return alert("Factory reset is not available for an online shop. Use Clear Transactions instead.");
         mutate((d) => {
           Object.assign(d, freshDB());
-        }),
+        });
+      },
     };
 
     function applyAdvance(d: DB, inv: Invoice) {
@@ -558,8 +674,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         need = round2(need - take);
       }
     }
-  }, [db, today, draftSeed, mutate]);
+  }, [db, today, draftSeed, mutate, cloud, syncStatus, syncError]);
 
+  if (loadError) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-screen p-6">
+        <div className="max-w-md text-center space-y-3">
+          <p className="text-red-300 font-bold">Could not load your shop data</p>
+          <p className="text-xs text-slate-400">{loadError}</p>
+          <button onClick={() => location.reload()} className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (!api) {
     return (
       <div className="flex-1 flex items-center justify-center min-h-screen">
