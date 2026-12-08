@@ -1,5 +1,7 @@
 "use client";
 
+
+import { confirmDialog, toast } from "@/components/dialogs";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type {
   Allocation,
@@ -266,7 +268,7 @@ export function StoreProvider({ children, cloud = null }: { children: React.Reac
         }
         if (cancelled) return;
         latest = current;
-        sync = new CloudSync(info, base, () => latest!, patch, onStatus, (msg) => setTimeout(() => alert(msg), 0));
+        sync = new CloudSync(info, base, () => latest!, patch, onStatus, (msg) => setTimeout(() => toast(msg, "error"), 0));
         sync.subscribe();
         setDb(current);
         setToday(todayISO());
@@ -304,7 +306,7 @@ export function StoreProvider({ children, cloud = null }: { children: React.Reac
     try {
       localStorage.setItem(KEY, JSON.stringify(next));
     } catch (e) {
-      alert("Could not save data — browser storage may be full (a very large logo can cause this).");
+      toast("Could not save data — browser storage may be full (a very large logo can cause this).", "error");
       console.error(e);
     }
     return result;
@@ -344,7 +346,7 @@ export function StoreProvider({ children, cloud = null }: { children: React.Reac
       syncError,
       signOut: async () => {
         if (!cloud) return;
-        if (sync?.hasPending() && !confirm("Some changes have not reached the server yet. Sign out anyway? (They will be lost.)")) return;
+        if (sync?.hasPending() && !(await confirmDialog("They will be lost.", { title: "Some changes have not reached the server yet. Sign out anyway?", confirmLabel: "Sign out", danger: true }))) return;
         clearShopCaches();
         await cloud.client.auth.signOut();
       },
@@ -651,11 +653,11 @@ export function StoreProvider({ children, cloud = null }: { children: React.Reac
           d.creditNotes = [];
           d.counters = {};
         }, "Cleared all transaction data");
-        if (cloud) void cloud.client.rpc("reset_counters", { p_shop: cloud.shopId }).then(({ error }) => error && alert("Could not reset numbering: " + error.message));
+        if (cloud) void cloud.client.rpc("reset_counters", { p_shop: cloud.shopId }).then(({ error }) => error && toast("Could not reset numbering: " + error.message, "error"));
       },
 
       factoryReset: () => {
-        if (cloud) return alert("Factory reset is not available for an online shop. Use Clear Transactions instead.");
+        if (cloud) return toast("Factory reset is not available for an online shop. Use Clear Transactions instead.", "warn");
         mutate((d) => {
           Object.assign(d, freshDB());
         });

@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { Combobox } from "./Combobox";
+import { confirmDialog, toast } from "./dialogs";
 import { Btn, Field, Modal, inputCls } from "./ui";
 import { Icon } from "./Icon";
 import { CustomerForm } from "./CustomerForm";
@@ -61,6 +63,12 @@ export function DocumentForm({
   const [notes, setNotes] = useState(existing?.notes ?? (mode === "INVOICE" ? s.invoiceTerms : s.quoteTerms));
   const [newCustomer, setNewCustomer] = useState(false);
   const [productQuery, setProductQuery] = useState("");
+  const [hi, setHi] = useState(0);
+  const [error, setError] = useState("");
+  const dirty = useRef(false);
+  const touch = () => {
+    dirty.current = true;
+  };
 
   const customer = db.customers.find((c) => c.id === customerId);
   const useDealer = customer && (customer.category === "DEALER" || customer.category === "DESIGNER");
@@ -72,13 +80,14 @@ export function DocumentForm({
   const setItem = (id: string, patch: Partial<LineItem>) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
 
   const addProduct = (pid: string) => {
+    touch();
     const p = db.products.find((x) => x.id === pid);
     if (!p) return;
     const price = useDealer && p.dealerPrice > 0 ? p.dealerPrice : p.price;
     setItems((l) => [...l, { id: uid("l"), productId: p.id, description: p.name, quantity: 1, unit: p.unit, unitPrice: price, lineDiscount: 0 }]);
     setProductQuery("");
   };
-  const addCustom = () => setItems((l) => [...l, { id: uid("l"), description: "", quantity: 1, unit: "PIECE", unitPrice: 0, lineDiscount: 0 }]);
+  const addCustom = () => (touch(), setItems((l) => [...l, { id: uid("l"), description: "", quantity: 1, unit: "PIECE", unitPrice: 0, lineDiscount: 0 }]));
   const move = (idx: number, dir: -1 | 1) =>
     setItems((l) => {
       const n = [...l];
@@ -92,17 +101,25 @@ export function DocumentForm({
     ? db.products.filter((p) => (p.name + " " + p.sku).toLowerCase().includes(productQuery.toLowerCase())).slice(0, 8)
     : [];
 
+  const tryClose = async () => {
+    if (dirty.current && !(await confirmDialog("You have unsaved changes. Discard them and close?", { title: "Discard changes?", confirmLabel: "Discard", danger: true }))) return;
+    onClose();
+  };
+
   const save = (preview: boolean) => {
     // Lines with a description but no qty/rate are kept: they print as "................" (e.g. "Transport cost").
     const clean = items.filter((i) => i.description.trim());
-    if (!clean.some((i) => i.quantity > 0)) return alert("Add at least one line item with a description and quantity.");
+    if (!clean.some((i) => i.quantity > 0)) return setError("Add at least one line item with a description and quantity.");
+    setError("");
     const common = { customerId, subject, date, items: clean, discountType, discountValue, vatRate, deliveryCharge, notes };
     if (mode === "QUOTE") {
       const q = saveQuotation({ ...(quote ? { id: quote.id } : {}), ...common, kind, validUntil, advancePercent, billingModel });
-      if (q.status === "PENDING_APPROVAL") alert(`Discount ${discPct.toFixed(1)}% is above your limit (${cap}%). Saved as PENDING APPROVAL — an Owner/Manager must approve it before sending.`);
+      if (q.status === "PENDING_APPROVAL") toast(`Discount ${discPct.toFixed(1)}% is above your limit (${cap}%). Saved as PENDING APPROVAL — an Owner/Manager must approve it before sending.`, "warn");
+      else toast(`${q.number} saved`, "success");
       onSaved(preview ? q.id : "");
     } else {
       const inv = saveInvoice({ ...(invoice ? { id: invoice.id } : {}), ...common, dueDate, billingModel });
+      toast(`${inv.number} saved`, "success");
       onSaved(preview ? inv.id : "");
     }
     onClose();
@@ -123,7 +140,8 @@ export function DocumentForm({
     <>
       <Modal
         open
-        onClose={onClose}
+        onClose={tryClose}
+        error={error}
         title={title}
         subtitle={mode === "INVOICE" ? `Generates INV-XXXX-XXXXX • prepared by ${me.name}` : kind === "PROFORMA" ? "Generates PI-XXXX-XXXXX with advance payment request" : "Generates QT-XXXX-XXXXX (pure quote, client not paying yet)"}
         icon={mode === "INVOICE" ? "receipt" : "file-text"}
@@ -133,7 +151,7 @@ export function DocumentForm({
             <span className="mr-auto text-xs text-slate-400">
               Grand Total: <b className="text-white font-mono text-sm">{money(totals.grandTotal)}</b>
             </span>
-            <Btn onClick={onClose}>Cancel</Btn>
+            <Btn onClick={tryClose}>Cancel</Btn>
             <Btn icon="save" onClick={() => save(false)}>
               Save
             </Btn>
@@ -143,7 +161,7 @@ export function DocumentForm({
           </>
         }
       >
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid lg:grid-cols-3 gap-6" onChangeCapture={touch} onInputCapture={touch}>
           <div className="lg:col-span-2 space-y-5">
             {mode === "QUOTE" && !quote && (
               <div>
@@ -179,13 +197,17 @@ export function DocumentForm({
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Customer / Client Name (To:)">
                 <div className="flex gap-2">
-                  <select className={inputCls} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-                    {db.customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} — {c.phone}
-                      </option>
-                    ))}
-                  </select>
+                  <Combobox
+                    value={customerId}
+                    onChange={(v) => {
+                      touch();
+                      setCustomerId(v);
+                    }}
+                    options={db.customers.map((c) => ({ value: c.id, label: c.name, sub: c.phone }))}
+                    placeholder="Select customer"
+                    searchPlaceholder="Search name or phone…"
+                    ariaLabel="Customer"
+                  />
                   <button type="button" onClick={() => setNewCustomer(true)} title="Add new customer" className="px-3 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25">
                     <Icon name="plus" size={16} />
                   </button>
@@ -259,11 +281,33 @@ export function DocumentForm({
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">
                     <Icon name="search" size={14} />
                   </span>
-                  <input className={cls(inputCls, "pl-9")} placeholder="+ Add Item from Catalog… (type name or SKU)" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} />
+                  <input className={cls(inputCls, "pl-9")} placeholder="+ Add Item from Catalog… (type name or SKU)" value={productQuery}
+                    onChange={(e) => {
+                      setProductQuery(e.target.value);
+                      setHi(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (!matches.length) return;
+                      if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setHi((h) => Math.min(h + 1, matches.length - 1));
+                      } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setHi((h) => Math.max(h - 1, 0));
+                      } else if (e.key === "Enter") {
+                        e.preventDefault();
+                        addProduct(matches[Math.min(hi, matches.length - 1)].id);
+                        touch();
+                      } else if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setProductQuery("");
+                      }
+                    }}
+                  />
                   {matches.length > 0 && (
                     <div className="absolute z-10 mt-1 w-full bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-                      {matches.map((p) => (
-                        <button type="button" key={p.id} onClick={() => addProduct(p.id)} className="w-full text-left px-3 py-2 hover:bg-slate-800 flex justify-between gap-3 text-xs">
+                      {matches.map((p, mi) => (
+                        <button type="button" key={p.id} onClick={() => addProduct(p.id)} className={cls("w-full text-left px-3 py-2 hover:bg-slate-800 flex justify-between gap-3 text-xs", mi === hi && "bg-slate-800")}>
                           <span className="text-slate-200">
                             {p.name} <span className="text-slate-500 font-mono">{p.sku}</span>
                           </span>
@@ -294,7 +338,7 @@ export function DocumentForm({
           </div>
 
           {/* Right: pricing summary */}
-          <div className="space-y-4">
+          <div className="space-y-4 lg:sticky lg:top-0 self-start">
             <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Document-Level Special Discount</span>
               <div className="flex gap-2">

@@ -12,6 +12,57 @@ html {
   color-scheme: dark;
 }
 
+/* Tailwind 4 buttons default to the arrow cursor */
+button:not(:disabled),
+[role="button"],
+select,
+summary {
+  cursor: pointer;
+}
+
+/* Visible keyboard focus everywhere (inputs keep their own ring) */
+:focus-visible {
+  outline: 2px solid rgb(245 158 11 / 0.85);
+  outline-offset: 2px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shimmer {
+  to { background-position: -200% 0; }
+}
+.animate-toast { animation: toast-in 0.18s ease-out; }
+.animate-pop { animation: pop-in 0.15s ease-out; }
+.animate-sheet { animation: sheet-in 0.2s ease-out; }
+.skeleton {
+  background: linear-gradient(90deg, rgb(30 41 59 / 0.5) 25%, rgb(51 65 85 / 0.5) 50%, rgb(30 41 59 / 0.5) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius: 0.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .scrollbar-none {
   scrollbar-width: none;
 }

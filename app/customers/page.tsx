@@ -1,7 +1,10 @@
 "use client";
 
+
+import { confirmDialog, toast } from "@/components/dialogs";
 import { useState } from "react";
-import { Badge, Btn, EmptyState, IconBtn, PageHeader, SearchBox } from "@/components/ui";
+import { useHandoff } from "@/lib/handoff";
+import { Badge, Btn, EmptyState, IconBtn, PageHeader, SearchBox, usePaged } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { CustomerForm } from "@/components/CustomerForm";
 import { DocViewer, whatsappLink } from "@/components/DocSheet";
@@ -23,6 +26,12 @@ export default function CustomersPage() {
     return !q || `${c.name} ${c.phone} ${c.bin} ${c.address} ${c.email}`.toLowerCase().includes(q.toLowerCase());
   });
   const stmtCustomer = statement ? db.customers.find((c) => c.id === statement) : undefined;
+
+  const paged = usePaged(list);
+  useHandoff("customers", (h) => {
+    if (h.search !== undefined) setQ(h.search);
+    if (h.open === "CUST") setForm({});
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -51,7 +60,7 @@ export default function CustomersPage() {
         <EmptyState icon="users" title="No customers found" />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {list.map((c) => {
+          {paged.shown.map((c) => {
             const due = customerDue(db, c.id);
             const adv = customerAdvance(db, c.id);
             const overLimit = c.creditLimit > 0 && due > c.creditLimit;
@@ -115,10 +124,11 @@ export default function CustomersPage() {
                         icon="trash"
                         title="Delete"
                         tone="red"
-                        onClick={() => {
-                          if (!confirm(`Delete ${c.name}?`)) return;
+                        onClick={async () => {
+                          if (!(await confirmDialog(`Delete ${c.name}? This cannot be undone.`, { title: "Delete customer", confirmLabel: "Delete", danger: true }))) return;
                           const err = deleteCustomer(c.id);
-                          if (err) alert(err);
+                          if (err) toast(err, "error");
+                          else toast(`${c.name} deleted`, "success");
                         }}
                       />
                     )}
@@ -129,6 +139,7 @@ export default function CustomersPage() {
           })}
         </div>
       )}
+      {paged.footer}
 
       {form && <CustomerForm initial={form.c} onClose={() => setForm(null)} />}
       {pay && <PaymentForm customerId={pay} onClose={() => setPay(null)} />}

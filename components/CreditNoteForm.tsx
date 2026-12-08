@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Btn, Field, Modal, inputCls } from "./ui";
+import { Combobox } from "./Combobox";
+import { toast } from "./dialogs";
 import { useStore } from "@/lib/store";
 import { cls, daysBetween, money, round2 } from "@/lib/format";
 
@@ -21,6 +23,7 @@ export function CreditNoteForm({ invoiceId: initial, onClose, onSaved }: { invoi
   const [fee, setFee] = useState(0);
   const [notes, setNotes] = useState("");
   const [override, setOverride] = useState(false);
+  const [error, setError] = useState("");
 
   const inv = db.invoices.find((i) => i.id === invoiceId);
   const issued = db.invoices.filter((i) => !i.voided);
@@ -52,11 +55,12 @@ export function CreditNoteForm({ invoiceId: initial, onClose, onSaved }: { invoi
   const canOverride = me.role === "OWNER" || me.role === "MANAGER";
 
   const save = () => {
-    if (!inv) return alert("Select an issued invoice.");
+    setError("");
+    if (!inv) return setError("Please select the invoice the goods were sold on.");
     const chosen = lines.filter((x) => x.q > 0);
-    if (!chosen.length) return alert("Please select at least one item and quantity to return.");
+    if (!chosen.length) return setError("Enter a return quantity for at least one item.");
     const blocked = chosen.filter((x) => !x.r.ok);
-    if (blocked.length && !(override && canOverride)) return alert(`Blocked by return policy: ${blocked.map((b) => b.l.description).join(", ")}.\nAn Owner/Manager can tick "Manager Override".`);
+    if (blocked.length && !(override && canOverride)) return setError(`Blocked by return policy: ${blocked.map((b) => b.l.description).join(", ")}. An Owner/Manager can tick “Manager Override”.`);
     const cn = saveCreditNote({
       date: today,
       invoiceId: inv.id,
@@ -66,6 +70,7 @@ export function CreditNoteForm({ invoiceId: initial, onClose, onSaved }: { invoi
       reason,
       notes,
     });
+    toast(`Credit note ${cn.number} issued — ${money(total)}`, "success");
     onSaved?.(cn.id);
     onClose();
   };
@@ -78,6 +83,7 @@ export function CreditNoteForm({ invoiceId: initial, onClose, onSaved }: { invoi
       subtitle="Issues CN-XXXX-XXXXX, checks return rules & calculates restocking fee"
       icon="undo"
       width="max-w-3xl"
+      error={error}
       footer={
         <>
           <span className="mr-auto text-xs text-slate-400">
@@ -91,21 +97,17 @@ export function CreditNoteForm({ invoiceId: initial, onClose, onSaved }: { invoi
       }
     >
       <Field label="Select Issued Invoice">
-        <select
-          className={inputCls}
+        <Combobox
+          ariaLabel="Invoice"
           value={invoiceId}
-          onChange={(e) => {
-            setInvoiceId(e.target.value);
+          onChange={(v) => {
+            setInvoiceId(v);
             setQty({});
           }}
-        >
-          <option value="">— choose —</option>
-          {issued.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.number} — {db.customers.find((c) => c.id === i.customerId)?.name}
-            </option>
-          ))}
-        </select>
+          options={issued.map((i) => ({ value: i.id, label: i.number, sub: db.customers.find((x) => x.id === i.customerId)?.name }))}
+          placeholder="— choose invoice —"
+          searchPlaceholder="Search invoice number or customer…"
+        />
       </Field>
       {inv && (
         <div className="rounded-xl border border-slate-800 divide-y divide-slate-800">

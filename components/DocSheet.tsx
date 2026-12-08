@@ -1,5 +1,7 @@
 "use client";
 
+
+import { toast } from "@/components/dialogs";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
@@ -300,7 +302,7 @@ export function DocViewer({
               {actions}
               <button
                 onClick={() => {
-                  if (!phone) return alert("No customer phone number available.");
+                  if (!phone) return toast("No customer phone number available.", "warn");
                   window.open(whatsappLink(phone, shareText), "_blank");
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition-colors shadow-sm"
@@ -311,7 +313,7 @@ export function DocViewer({
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(shareText);
-                  alert("Document summary copied to clipboard! You can paste it into email, WhatsApp, or SMS.");
+                  toast("Summary copied — paste it into email, WhatsApp or SMS", "success");
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold hover:bg-slate-700 hover:text-white transition-colors border border-slate-700"
                 title="Copy summary to clipboard"

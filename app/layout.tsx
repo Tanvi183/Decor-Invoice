@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import "./globals.css";
 import { AuthGate } from "@/components/AuthGate";
+import { DialogHost } from "@/components/dialogs";
 import { AppShell } from "@/components/AppShell";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AuthGate>
           <AppShell>{children}</AppShell>
         </AuthGate>
+        <DialogHost />
       </body>
     </html>
   );

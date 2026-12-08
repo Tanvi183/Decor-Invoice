@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
+import { CommandPalette } from "./CommandPalette";
+import { confirmDialog, toast } from "./dialogs";
 import { useStore } from "@/lib/store";
 import { cls } from "@/lib/format";
 
@@ -44,7 +46,56 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { db, me, fy, today, setCurrentUser, clearTransactions, cloud, syncStatus, syncError, signOut } = useStore();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const prevStatus = useRef(syncStatus);
   const s = db.settings;
+
+  // Ctrl/⌘ + K opens the command palette
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((v) => !v);
+      }
+    };
+    document.addEventListener("keydown", h);
+    return () => document.removeEventListener("keydown", h);
+  }, []);
+
+  // Number fields: selecting the whole value on focus makes typing over "0" effortless
+  useEffect(() => {
+    let fresh: HTMLInputElement | null = null;
+    const focus = (e: FocusEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement && t.type === "number") {
+        fresh = t;
+        t.select();
+      }
+    };
+    const up = (e: MouseEvent) => {
+      if (fresh && e.target === fresh) e.preventDefault();
+      fresh = null;
+    };
+    document.addEventListener("focusin", focus);
+    document.addEventListener("mouseup", up);
+    return () => {
+      document.removeEventListener("focusin", focus);
+      document.removeEventListener("mouseup", up);
+    };
+  }, []);
+
+  // Tab title follows the page
+  useEffect(() => {
+    const label = NAV.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)))?.label;
+    document.title = `${label ? label + " · " : ""}${s.shopName}`;
+  }, [pathname, s.shopName]);
+
+  // Tell the user when the connection comes back
+  useEffect(() => {
+    const prev = prevStatus.current;
+    prevStatus.current = syncStatus;
+    if (cloud && prev === "offline" && syncStatus === "synced") toast("Back online — all changes are saved", "success");
+  }, [syncStatus, cloud]);
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
@@ -90,6 +141,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
+              <button
+                onClick={() => setPalette(true)}
+                className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-xs text-slate-400 hover:text-white hover:border-slate-600 transition-colors"
+                aria-label="Search and commands"
+              >
+                <Icon name="search" size={14} />
+                <span className="hidden lg:inline">Search…</span>
+                <kbd className="hidden lg:inline text-[10px] font-mono text-slate-500 border border-slate-700 rounded px-1.5 py-0.5">Ctrl K</kbd>
+              </button>
+              <button onClick={() => setPalette(true)} className="md:hidden p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700" aria-label="Search">
+                <Icon name="search" size={15} />
+              </button>
               <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-xs text-slate-300">
                 <Icon name="clock" size={14} className="text-slate-400" />
                 <span>
@@ -133,10 +196,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <button
                 title="Clear all transaction data"
-                onClick={() => {
-                  if (me.role !== "OWNER") return alert("Only the OWNER can clear transaction data.");
-                  if (cloud && !confirm("This deletes the data for EVERY device and staff member of this shop. Continue?")) return;
-                  if (confirm("Delete ALL quotations, invoices, payments and credit notes?\n\nCustomers, products and settings are kept. Tip: download a backup from Settings first.")) clearTransactions();
+                onClick={async () => {
+                  if (me.role !== "OWNER") return toast("Only the OWNER can clear transaction data.", "warn");
+                  const ok = await confirmDialog(
+                    `Delete ALL quotations, invoices, payments and credit notes?\n\nCustomers, products and settings are kept.${cloud ? "\nThis affects EVERY device and staff member of this shop." : ""}\nTip: download a backup from Settings first.`,
+                    { title: "Clear all transactions?", confirmLabel: "Delete everything", danger: true },
+                  );
+                  if (ok) {
+                    clearTransactions();
+                    toast("All transactions cleared", "success");
+                  }
                 }}
                 className="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors border border-slate-700"
               >
@@ -157,6 +226,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <nav className="md:hidden bg-slate-950/95 border-t border-slate-800/80 px-4 py-3 grid grid-cols-2 gap-1">{navLinks(true)}</nav>
         )}
       </header>
+      {cloud && (syncStatus === "offline" || syncStatus === "error") && (
+        <div role="status" className={cls("print:hidden text-center text-xs py-2 px-4", syncStatus === "offline" ? "bg-amber-500/15 text-amber-200 border-b border-amber-500/30" : "bg-red-500/15 text-red-200 border-b border-red-500/30")}>
+          {syncStatus === "offline" ? "You're offline. Your changes are kept on this device and will upload automatically when you reconnect." : `Sync problem: ${syncError}`}
+        </div>
+      )}
+      {palette && <CommandPalette onClose={() => setPalette(false)} />}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:max-w-none">{children}</main>
       <footer className="print:hidden border-t border-slate-800/60 py-5 text-center text-[11px] text-slate-500">
         {s.shopName} • Quotation, Invoice &amp; Billing System •{" "}

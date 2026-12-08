@@ -1,7 +1,10 @@
 "use client";
 
+
+import { confirmDialog, toast } from "@/components/dialogs";
 import { useState } from "react";
-import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, StatCard, Table, inputCls, tdCls } from "@/components/ui";
+import { useHandoff } from "@/lib/handoff";
+import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, StatCard, Table, inputCls, tdCls, usePaged } from "@/components/ui";
 import { DocumentForm, BILLING_LABEL } from "@/components/DocumentForm";
 import { InvoiceViewer } from "@/components/viewers";
 import { PaymentForm } from "@/components/PaymentForm";
@@ -33,6 +36,12 @@ export default function InvoicesPage() {
   const count = (s: Filter) => (s === "ALL" ? rows.length : rows.filter((r) => r.info.status === s).length);
   const viewing = view ? db.invoices.find((i) => i.id === view) : undefined;
   const canEdit = (inv: Invoice, paid: number) => !inv.voided && paid === 0;
+
+  const paged = usePaged(list);
+  useHandoff("invoices", (h) => {
+    if (h.search !== undefined) setQ(h.search);
+    if (h.open === "INV") setForm({});
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -78,8 +87,8 @@ export default function InvoicesPage() {
           <EmptyState icon="receipt" title="No invoices found matching your criteria." hint="Convert an accepted quotation, or create a direct invoice / cash memo." />
         ) : (
           <Table head={["Invoice #", "Customer", "Issue & Due Date", "Total (৳)", "Paid", "Balance Due (৳)", "Status", "Actions"]}>
-            {list.map(({ inv, info }) => (
-              <tr key={inv.id} className={cls("hover:bg-slate-800/30", inv.voided && "opacity-50")}>
+            {paged.shown.map(({ inv, info }) => (
+              <tr key={inv.id} onClick={(e) => !(e.target as HTMLElement).closest("button,a,input,select") && setView(inv.id)} className={cls("hover:bg-slate-800/30 cursor-pointer", inv.voided && "opacity-50")}>
                 <td className={tdCls}>
                   <button onClick={() => setView(inv.id)} className="font-mono text-xs font-bold text-emerald-300 hover:underline">
                     {inv.number}
@@ -118,7 +127,11 @@ export default function InvoicesPage() {
                         icon="x"
                         title="Void invoice"
                         tone="red"
-                        onClick={() => confirm(`VOID ${inv.number}? Payments allocated to it become customer advance.`) && voidInvoice(inv.id)}
+                        onClick={async () => {
+                          if (!(await confirmDialog(`Payments allocated to it become customer advance.`, { title: `Void ${inv.number}?`, confirmLabel: "Void invoice", danger: true }))) return;
+                          voidInvoice(inv.id);
+                          toast(`${inv.number} voided`, "success");
+                        }}
                       />
                     )}
                   </div>
@@ -127,6 +140,7 @@ export default function InvoicesPage() {
             ))}
           </Table>
         )}
+        {paged.footer}
       </div>
 
       {form && <DocumentForm mode="INVOICE" invoice={form.invoice} onClose={() => setForm(null)} onSaved={(id) => id && setView(id)} />}

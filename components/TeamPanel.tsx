@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Btn, inputCls } from "./ui";
+import { confirmDialog, toast } from "./dialogs";
 import { Icon } from "./Icon";
 import { useStore } from "@/lib/store";
 import type { Role } from "@/lib/types";
@@ -49,7 +50,7 @@ export function TeamPanel() {
     const email = form.email.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setErr("Enter a valid e-mail address.");
     if (members.some((m) => m.email.toLowerCase() === email)) return setErr("That person is already a member.");
-    void run(client.from("shop_invites").upsert({ shop_id: shopId, email, role: form.role, name: form.name.trim() }));
+    void run(client.from("shop_invites").upsert({ shop_id: shopId, email, role: form.role, name: form.name.trim() })).then(() => toast(`Invite saved for ${email}`, "success"));
     setForm({ email: "", role: "SALES", name: "" });
   };
 
@@ -78,7 +79,12 @@ export function TeamPanel() {
               <button
                 aria-label="Remove member"
                 className="text-slate-500 hover:text-red-400"
-                onClick={() => confirm(`Remove ${m.name} from the shop? They will lose access immediately.`) && void run(client.from("shop_members").delete().eq("shop_id", shopId).eq("user_id", m.user_id))}
+                onClick={async () => {
+                  if (await confirmDialog("They will lose access immediately and can't sign in to this shop any more.", { title: `Remove ${m.name}?`, confirmLabel: "Remove", danger: true })) {
+                    await run(client.from("shop_members").delete().eq("shop_id", shopId).eq("user_id", m.user_id));
+                    toast(`${m.name} removed`, "success");
+                  }
+                }}
               >
                 <Icon name="trash" size={14} />
               </button>

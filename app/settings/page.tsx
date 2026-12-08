@@ -1,5 +1,7 @@
 "use client";
 
+
+import { confirmDialog, promptDialog, toast } from "@/components/dialogs";
 import { useRef, useState } from "react";
 import { Btn, Field, PageHeader, Panel, inputCls } from "@/components/ui";
 import { Icon } from "@/components/Icon";
@@ -43,10 +45,10 @@ export default function SettingsPage() {
   const setStaff = (id: string, patch: Partial<Staff>) => setS((x) => ({ ...x, staff: x.staff.map((u) => (u.id === id ? { ...u, ...patch } : u)) }));
 
   const save = () => {
-    if (!s.shopName.trim()) return alert("Shop name is required.");
-    if (!s.staff.some((u) => u.role === "OWNER")) return alert("Keep at least one OWNER.");
+    if (!s.shopName.trim()) return toast("Shop name is required.", "error");
+    if (!s.staff.some((u) => u.role === "OWNER")) return toast("Keep at least one OWNER.", "error");
     updateSettings(s);
-    alert("Settings saved.");
+    toast("Settings saved", "success");
   };
 
   const backup = () => {
@@ -60,12 +62,12 @@ export default function SettingsPage() {
     try {
       const data = JSON.parse(await f.text()) as DB;
       if (!data.settings || !Array.isArray(data.invoices)) throw new Error("bad");
-      if (!confirm(`Restore backup "${f.name}"?\nThis REPLACES all current data in this browser.`)) return;
+      if (!(await confirmDialog("This REPLACES all current data in this browser.", { title: `Restore backup "${f.name}"?`, confirmLabel: "Restore", danger: true }))) return;
       replaceDB(data);
       setS(structuredClone({ ...db.settings, ...data.settings }));
-      alert("Backup restored.");
+      toast("Backup restored", "success");
     } catch {
-      alert("That file is not a valid backup.");
+      toast("That file is not a valid backup.", "error");
     }
   };
 
@@ -252,7 +254,11 @@ export default function SettingsPage() {
           <Btn icon="upload" onClick={() => backupRef.current?.click()} disabled={!isOwner}>
             Restore Backup
           </Btn>
-          <Btn variant="red" icon="trash" disabled={!isOwner} onClick={() => confirm("Delete ALL quotations, invoices, payments and credit notes? Customers, products and settings are kept.") && clearTransactions()}>
+          <Btn variant="red" icon="trash" disabled={!isOwner} onClick={async () => {
+              if (!(await confirmDialog("Customers, products and settings are kept.", { title: "Delete ALL quotations, invoices, payments and credit notes?", confirmLabel: "Delete all", danger: true }))) return;
+              clearTransactions();
+              toast("Transactions cleared", "success");
+            }}>
             Clear Transactions
           </Btn>
           {!cloud && (
@@ -260,8 +266,9 @@ export default function SettingsPage() {
             variant="red"
             icon="alert"
             disabled={!isOwner}
-            onClick={() => {
-              if (prompt('Type RESET to erase everything (settings, customers, products and transactions).') === "RESET") {
+            onClick={async () => {
+              const v = await promptDialog({ title: "Factory reset", message: "Erases everything: settings, customers, products and transactions.", label: "Type RESET to confirm", mustMatch: "RESET", confirmLabel: "Erase everything" });
+              if (v === "RESET") {
                 factoryReset();
                 location.reload();
               }

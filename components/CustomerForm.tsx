@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Btn, Field, Modal, inputCls } from "./ui";
+import { confirmDialog, toast } from "./dialogs";
 import { useStore } from "@/lib/store";
 import type { Customer } from "@/lib/types";
 
@@ -17,13 +18,17 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial?: Customer
   const [c, setC] = useState<Partial<Customer>>(
     initial ?? { name: "", phone: "", email: "", address: "", category: "RETAIL", bin: "", creditLimit: 0, termsDays: 0, notes: "" },
   );
+  const [error, setError] = useState("");
   const set = <K extends keyof Customer>(k: K, v: Customer[K]) => setC((p) => ({ ...p, [k]: v }));
 
-  const save = () => {
-    if (!c.name?.trim() || !c.phone?.trim()) return alert("Customer Name and Phone Number are required.");
+  const save = async () => {
+    setError("");
+    if (!c.name?.trim()) return setError("Please enter the customer's name.");
+    if (!c.phone?.trim()) return setError("Please enter a phone number.");
     const dup = db.customers.find((x) => x.phone.replace(/\D/g, "") === c.phone!.replace(/\D/g, "") && x.id !== c.id);
-    if (dup && !confirm(`${dup.name} already uses this phone number. Save anyway?`)) return;
+    if (dup && !(await confirmDialog(`${dup.name} already uses this phone number. Save anyway?`, { title: "Duplicate phone number", confirmLabel: "Save anyway" }))) return;
     const saved = saveCustomer({ ...c, name: c.name.trim() } as Customer);
+    toast(`Customer “${saved.name}” saved`, "success");
     onSaved?.(saved);
     onClose();
   };
@@ -36,6 +41,8 @@ export function CustomerForm({ initial, onClose, onSaved }: { initial?: Customer
       subtitle="Retail buyers, corporate clients with BIN, interior designers and dealers"
       icon="users"
       width="max-w-2xl"
+      error={error}
+      onSubmit={save}
       footer={
         <>
           <Btn onClick={onClose}>Cancel</Btn>

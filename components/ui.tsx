@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import { cls } from "@/lib/format";
 
@@ -260,7 +260,25 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
 
 export const tdCls = "px-4 py-3 align-middle";
 
-/* ---------- Modal ---------- */
+/* ---------- Pager: render long lists in pages of 25 ---------- */
+export function usePaged<T>(list: T[], size = 25) {
+  const [n, setN] = useState(size);
+  const shown = list.slice(0, n);
+  const footer =
+    list.length > n ? (
+      <div className="flex items-center justify-center gap-3 pt-3">
+        <span className="text-[11px] text-slate-500">
+          Showing {n} of {list.length}
+        </span>
+        <button type="button" onClick={() => setN((v) => v + size)} className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700/80 hover:bg-slate-700">
+          Show {Math.min(size, list.length - n)} more
+        </button>
+      </div>
+    ) : null;
+  return { shown, footer };
+}
+
+/* ---------- Modal (bottom sheet on phones, centred card on desktop) ---------- */
 export function Modal({
   open,
   onClose,
@@ -270,6 +288,8 @@ export function Modal({
   children,
   footer,
   width = "max-w-3xl",
+  error,
+  onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -279,10 +299,14 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   width?: string;
+  /** Inline validation message, pinned above the buttons so it is never missed. */
+  error?: string;
+  /** Pressing Enter in a text field triggers this (like submitting a form). */
+  onSubmit?: () => void;
 }) {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onClose();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
@@ -292,24 +316,41 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/80 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cls("bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl shadow-slate-950/50 w-full flex flex-col max-h-[96vh]", width)}>
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/80 backdrop-blur-sm sm:p-4 overflow-y-auto" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cls("animate-sheet bg-slate-900 border border-slate-800 rounded-t-2xl sm:rounded-2xl shadow-2xl shadow-slate-950/50 w-full flex flex-col max-h-[94dvh] sm:max-h-[96vh]", width)}>
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-800">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
               <Icon name={icon} size={16} />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-white">{title}</h3>
-              {subtitle && <p className="text-[11px] text-slate-400">{subtitle}</p>}
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-white truncate">{title}</h3>
+              {subtitle && <p className="text-[11px] text-slate-400 truncate">{subtitle}</p>}
             </div>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Close">
             <Icon name="x" size={18} />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto flex-1 space-y-5">{children}</div>
-        {footer && <div className="px-6 py-4 border-t border-slate-800 flex flex-wrap items-center justify-end gap-2.5 bg-slate-950/30 rounded-b-2xl">{footer}</div>}
+        <div
+          className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5"
+          onKeyDown={(e) => {
+            const t = e.target as HTMLInputElement;
+            if (onSubmit && e.key === "Enter" && !e.shiftKey && t.tagName === "INPUT" && t.type !== "checkbox" && t.type !== "button") {
+              e.preventDefault();
+              onSubmit();
+            }
+          }}
+        >
+          {children}
+        </div>
+        {error && (
+          <div role="alert" className="px-4 sm:px-6 py-2.5 bg-red-500/10 border-t border-red-500/30 text-red-300 text-xs flex items-start gap-2">
+            <Icon name="alert" size={14} className="shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
+        {footer && <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-slate-800 flex flex-wrap items-center justify-end gap-2.5 bg-slate-950/30 sm:rounded-b-2xl pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </div>
   );

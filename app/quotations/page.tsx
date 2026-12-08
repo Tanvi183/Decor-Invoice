@@ -1,8 +1,11 @@
 "use client";
 
+
+import { confirmDialog, promptDialog, toast } from "@/components/dialogs";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, Table, inputCls, tdCls } from "@/components/ui";
+import { useHandoff } from "@/lib/handoff";
+import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, Table, inputCls, usePaged, tdCls } from "@/components/ui";
 import { DocumentForm } from "@/components/DocumentForm";
 import { QuotationViewer } from "@/components/viewers";
 import { customerName, docTotals, useStore } from "@/lib/store";
@@ -45,22 +48,22 @@ export default function QuotationsPage() {
   const count = (s: Filter) => (s === "ALL" ? db.quotations.length : db.quotations.filter((x) => x.status === s).length);
   const viewing = view ? db.quotations.find((x) => x.id === view) : undefined;
 
-  const toInvoice = (x: Quotation) => {
-    if (x.status === "PENDING_APPROVAL") return alert("This quotation needs discount approval first.");
-    if (!confirm(`Convert ${x.number} into an official invoice?`)) return;
+  const toInvoice = async (x: Quotation) => {
+    if (x.status === "PENDING_APPROVAL") return toast("This quotation needs discount approval first.", "warn");
+    if (!(await confirmDialog("It becomes an official invoice with a new number.", { title: `Convert ${x.number} to invoice?`, confirmLabel: "Convert" }))) return;
     const inv = convertToInvoice(x.id);
     if (inv) {
-      alert(`Quotation converted to Invoice ${inv.number} successfully!`);
+      toast(`Converted to Invoice ${inv.number}`, "success");
       setView(null);
       router.push("/invoices");
     }
   };
-  const toPI = (x: Quotation) => {
-    const v = prompt("Advance percent to request on the Proforma Invoice:", "50");
+  const toPI = async (x: Quotation) => {
+    const v = await promptDialog({ title: "Promote to Proforma Invoice", label: "Advance percent to request", defaultValue: "50", confirmLabel: "Promote" });
     if (v === null) return;
     const pi = promoteToProforma(x.id, Math.max(0, Math.min(100, Number(v) || 0)));
     if (pi) {
-      alert(`Estimate promoted to Proforma Invoice ${pi.number}!`);
+      toast(`Promoted to Proforma Invoice ${pi.number}`, "success");
       setView(pi.id);
     }
   };
@@ -84,6 +87,13 @@ export default function QuotationsPage() {
       )}
     </>
   );
+
+  const paged = usePaged(list);
+  useHandoff("quotations", (h) => {
+    if (h.search !== undefined) setQ(h.search);
+    if (h.open === "QT") setForm({ kind: "QUOTATION" });
+    if (h.open === "PI") setForm({ kind: "PROFORMA" });
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -117,12 +127,12 @@ export default function QuotationsPage() {
           <EmptyState title="No quotations found matching your criteria." hint='Click "+ New Estimate (QT)" to create one.' />
         ) : (
           <Table head={["Doc #", "Customer", "Site / Project Ref", "Dates", "Grand Total (৳)", "Status", "Actions"]}>
-            {list.map((x) => {
+            {paged.shown.map((x) => {
               const t = docTotals(x);
               const exp = expired(x);
               const left = daysBetween(today, x.validUntil);
               return (
-                <tr key={x.id} className="hover:bg-slate-800/30">
+                <tr key={x.id} onClick={(e) => !(e.target as HTMLElement).closest("button,a,input,select") && setView(x.id)} className="hover:bg-slate-800/30 cursor-pointer">
                   <td className={tdCls}>
                     <button onClick={() => setView(x.id)} className="font-mono text-xs font-bold text-amber-300 hover:underline">
                       {x.number}
@@ -166,7 +176,11 @@ export default function QuotationsPage() {
                         }}
                       />
                       {x.status !== "CONVERTED" && (me.role === "OWNER" || me.role === "MANAGER") && (
-                        <IconBtn icon="trash" title="Delete" tone="red" onClick={() => confirm(`Delete ${x.number}?`) && deleteQuotation(x.id)} />
+                        <IconBtn icon="trash" title="Delete" tone="red" onClick={async () => {
+                          if (!(await confirmDialog("This cannot be undone.", { title: `Delete ${x.number}?`, confirmLabel: "Delete", danger: true }))) return;
+                          deleteQuotation(x.id);
+                          toast(`${x.number} deleted`, "success");
+                        }} />
                       )}
                     </div>
                   </td>
@@ -175,6 +189,7 @@ export default function QuotationsPage() {
             })}
           </Table>
         )}
+        {paged.footer}
       </div>
 
       {form && (

@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { Btn, Field, Modal, inputCls } from "./ui";
+import { Combobox } from "./Combobox";
+import { confirmDialog, toast } from "./dialogs";
 import { customerAdvance, fifoAllocate, invoiceInfo, useStore } from "@/lib/store";
 import { cls, money, prettyDate, round2 } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/types";
@@ -43,6 +45,7 @@ export function PaymentForm({ customerId: initialCustomer, invoiceId, onClose, o
   const allocations = mode === "FIFO" ? fifo : Object.entries(custom).filter(([, v]) => v > 0).map(([invoiceId, v]) => ({ invoiceId, amount: round2(v) }));
   const allocated = round2(allocations.reduce((s, a) => s + a.amount, 0));
   const isCheque = method === "CHEQUE";
+  const [error, setError] = useState("");
 
   /** Keep a single pre-selected invoice's allocation in step with the amount typed (partial payments). */
   const changeAmount = (v: number) => {
@@ -52,18 +55,20 @@ export function PaymentForm({ customerId: initialCustomer, invoiceId, onClose, o
     }
   };
 
-  const save = () => {
-    if (!customerId) return alert("Select a customer.");
-    if (!(amount > 0)) return alert("Please enter a valid payment amount greater than zero.");
-    if (allocated - amount > 0.009) return alert("Allocated amount is more than the payment amount.");
+  const save = async () => {
+    setError("");
+    if (!customerId) return setError("Please select a customer.");
+    if (!(amount > 0)) return setError("Enter a payment amount greater than zero.");
+    if (allocated - amount > 0.009) return setError("The amount allocated to invoices is more than the payment amount.");
     for (const a of allocations) {
       const bal = open.find((x) => x.inv.id === a.invoiceId)?.info.balance ?? 0;
-      if (a.amount - bal > 0.009) return alert("An allocation is larger than that invoice's balance.");
+      if (a.amount - bal > 0.009) return setError("One allocation is larger than that invoice's balance.");
     }
     if ((method === "BKASH" || method === "NAGAD" || method === "ROCKET" || method === "BANK_TRANSFER") && !reference.trim()) {
-      if (!confirm("No transaction ID / reference entered. Save anyway?")) return;
+      if (!(await confirmDialog("No transaction ID / reference was entered. It helps to match the payment later.", { title: "Save without a reference?", confirmLabel: "Save anyway" }))) return;
     }
     const p = recordPayment({ customerId, amount: round2(amount), method, reference, date, notes, status: isCheque ? "PENDING" : "CLEARED", allocations });
+    toast(`Receipt ${p.number} issued — ${money(p.amount)}`, "success");
     onSaved?.(p.id);
     onClose();
   };
@@ -76,6 +81,8 @@ export function PaymentForm({ customerId: initialCustomer, invoiceId, onClose, o
       subtitle="Issues an MR receipt and settles invoices oldest-first (FIFO) or by custom allocation"
       icon="card"
       width="max-w-3xl"
+      error={error}
+      onSubmit={save}
       footer={
         <>
           <Btn onClick={onClose}>Cancel</Btn>
@@ -87,21 +94,17 @@ export function PaymentForm({ customerId: initialCustomer, invoiceId, onClose, o
     >
       <div className="grid sm:grid-cols-2 gap-4">
         <Field label="Select Customer">
-          <select
-            className={inputCls}
+          <Combobox
+            ariaLabel="Customer"
             value={customerId}
-            onChange={(e) => {
-              setCustomerId(e.target.value);
+            onChange={(v) => {
+              setCustomerId(v);
               setCustom({});
             }}
-          >
-            <option value="">— choose —</option>
-            {db.customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} — {c.phone}
-              </option>
-            ))}
-          </select>
+            options={db.customers.map((x) => ({ value: x.id, label: x.name, sub: x.phone }))}
+            placeholder="— choose customer —"
+            searchPlaceholder="Search name or phone…"
+          />
         </Field>
         <Field label="Date">
           <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />

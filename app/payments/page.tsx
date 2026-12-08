@@ -1,7 +1,10 @@
 "use client";
 
+
+import { confirmDialog, toast } from "@/components/dialogs";
 import { useState } from "react";
-import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, StatCard, Table, inputCls, tdCls } from "@/components/ui";
+import { useHandoff } from "@/lib/handoff";
+import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, StatCard, Table, inputCls, tdCls, usePaged } from "@/components/ui";
 import { PaymentForm, METHODS } from "@/components/PaymentForm";
 import { ReceiptViewer, methodLabel } from "@/components/viewers";
 import { customerAdvance, customerName, useStore } from "@/lib/store";
@@ -30,6 +33,12 @@ export default function PaymentsPage() {
   const viewing = view ? db.payments.find((p) => p.id === view) : undefined;
   const count = (s: Filter) => (s === "ALL" ? db.payments.length : db.payments.filter((p) => p.status === s).length);
   const canManage = me.role !== "SALES";
+
+  const paged = usePaged(list);
+  useHandoff("payments", (h) => {
+    if (h.search !== undefined) setQ(h.search);
+    if (h.open === "PAY") setForm(true);
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -64,8 +73,8 @@ export default function PaymentsPage() {
           <EmptyState icon="card" title="No payment records found." hint="Use “Record Payment” to issue a money receipt." />
         ) : (
           <Table head={["Receipt #", "Date", "Customer", "Method & Ref", "Amount (৳)", "Allocated To", "Status", "Actions"]}>
-            {list.map((p) => (
-              <tr key={p.id} className="hover:bg-slate-800/30">
+            {paged.shown.map((p) => (
+              <tr key={p.id} onClick={(e) => !(e.target as HTMLElement).closest("button,a,input,select") && setView(p.id)} className="hover:bg-slate-800/30 cursor-pointer">
                 <td className={tdCls}>
                   <button onClick={() => setView(p.id)} className="font-mono text-xs font-bold text-emerald-300 hover:underline">
                     {p.number}
@@ -97,16 +106,25 @@ export default function PaymentsPage() {
                     {p.status === "PENDING" && canManage && (
                       <>
                         <IconBtn icon="check" title="Mark cheque cleared" tone="emerald" onClick={() => setPaymentStatus(p.id, "CLEARED")} />
-                        <IconBtn icon="x" title="Mark cheque bounced" tone="red" onClick={() => confirm("Mark this cheque as BOUNCED? Invoices it paid become unpaid again.") && setPaymentStatus(p.id, "BOUNCED")} />
+                        <IconBtn icon="x" title="Mark cheque bounced" tone="red" onClick={async () => {
+                          if (!(await confirmDialog("Invoices it paid become unpaid again.", { title: "Mark cheque as bounced?", confirmLabel: "Mark bounced", danger: true }))) return;
+                          setPaymentStatus(p.id, "BOUNCED");
+                          toast("Cheque marked as bounced", "warn");
+                        }} />
                       </>
                     )}
-                    {me.role === "OWNER" && <IconBtn icon="trash" title="Delete receipt" tone="red" onClick={() => confirm(`Delete receipt ${p.number}?`) && deletePayment(p.id)} />}
+                    {me.role === "OWNER" && <IconBtn icon="trash" title="Delete receipt" tone="red" onClick={async () => {
+                    if (!(await confirmDialog("This cannot be undone.", { title: `Delete receipt ${p.number}?`, confirmLabel: "Delete", danger: true }))) return;
+                    deletePayment(p.id);
+                    toast(`Receipt ${p.number} deleted`, "success");
+                  }} />}
                   </div>
                 </td>
               </tr>
             ))}
           </Table>
         )}
+        {paged.footer}
       </div>
       {form && <PaymentForm onClose={() => setForm(false)} onSaved={(id) => setView(id)} />}
       {viewing && <ReceiptViewer p={viewing} onClose={() => setView(null)} />}

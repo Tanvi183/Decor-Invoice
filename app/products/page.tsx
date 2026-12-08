@@ -1,6 +1,9 @@
 "use client";
 
+
+import { confirmDialog, toast } from "@/components/dialogs";
 import { useState } from "react";
+import { useHandoff } from "@/lib/handoff";
 import { Btn, EmptyState, Field, IconBtn, Modal, PageHeader, SearchBox, Table, inputCls, tdCls } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { cls, money } from "@/lib/format";
@@ -39,6 +42,11 @@ export default function ProductsPage() {
     a.download = "price-list.csv";
     a.click();
   };
+
+  useHandoff("products", (h) => {
+    if (h.search !== undefined) setQ(h.search);
+    if (h.open === "PROD") setForm({});
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -95,7 +103,11 @@ export default function ProductsPage() {
                   {canEdit && (
                     <div className="flex gap-1">
                       <IconBtn icon="edit" title="Edit" tone="amber" onClick={() => setForm({ p })} />
-                      <IconBtn icon="trash" title="Delete" tone="red" onClick={() => confirm(`Delete ${p.name}?`) && deleteProduct(p.id)} />
+                      <IconBtn icon="trash" title="Delete" tone="red" onClick={async () => {
+                        if (!(await confirmDialog("This cannot be undone.", { title: `Delete ${p.name}?`, confirmLabel: "Delete", danger: true }))) return;
+                        deleteProduct(p.id);
+                        toast("Product deleted", "success");
+                      }} />
                     </div>
                   )}
                 </td>
@@ -115,14 +127,18 @@ function ProductForm({ initial, onClose }: { initial?: Product; onClose: () => v
     initial ?? { name: "", sku: "", category: "OTHERS", unit: "PIECE", price: 0, dealerPrice: 0, vatRate: 0, spec: "", returnable: true, warrantyYears: 0, stock: null },
   );
   const set = <K extends keyof Product>(k: K, v: Product[K]) => setP((x) => ({ ...x, [k]: v }));
+  const [error, setError] = useState("");
   const save = () => {
-    if (!p.name?.trim()) return alert("Product name is required.");
+    if (!p.name?.trim()) return setError("Product name is required.");
     saveProduct(p as Product);
+    toast(initial ? "Product updated" : "Product added", "success");
     onClose();
   };
   return (
     <Modal
       open
+      error={error}
+      onSubmit={save}
       onClose={onClose}
       title={initial ? "Edit Product" : "Add Product"}
       icon="package"
