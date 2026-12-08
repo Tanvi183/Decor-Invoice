@@ -1,0 +1,386 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Btn, Field, Modal, inputCls } from "./ui";
+import { Icon } from "./Icon";
+import { CustomerForm } from "./CustomerForm";
+import { useStore } from "@/lib/store";
+import { addDays, calcTotals, cls, discountPercent, money, uid } from "@/lib/format";
+import type { BillingModel, DiscountType, Invoice, LineItem, Quotation, QuoteKind } from "@/lib/types";
+
+export const BILLING_LABEL: Record<BillingModel, string> = {
+  CASH_MEMO: "Cash Memo (100% full payment on invoice)",
+  ADVANCE_BALANCE: "Advance + Balance (e.g. 50% upfront, 50% installation)",
+  MILESTONE: "Milestone Project (40% advance, 40% delivery, 20% handover)",
+  INSTALLMENT: "Monthly Installments (e.g. 30% down + 3-6 monthly)",
+  CREDIT: "Corporate Credit (Net 30 days full credit)",
+};
+
+const UNITS = ["PIECE", "ROLL", "SQFT", "BOX", "RFT", "JOB", "TRIP", "SET"];
+
+type Mode = "QUOTE" | "INVOICE";
+
+export function DocumentForm({
+  mode,
+  kind: initialKind = "QUOTATION",
+  quote,
+  invoice,
+  seedItems,
+  seedSubject,
+  onClose,
+  onSaved,
+}: {
+  mode: Mode;
+  kind?: QuoteKind;
+  quote?: Quotation;
+  invoice?: Invoice;
+  seedItems?: LineItem[];
+  seedSubject?: string;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
+  const { db, me, today, saveQuotation, saveInvoice, needsApproval } = useStore();
+  const s = db.settings;
+  const existing = quote ?? invoice;
+
+  const [kind, setKind] = useState<QuoteKind>(quote?.kind ?? initialKind);
+  const [customerId, setCustomerId] = useState(existing?.customerId ?? "c-walkin");
+  const [subject, setSubject] = useState(existing?.subject ?? seedSubject ?? "");
+  const [date, setDate] = useState(existing?.date ?? today);
+  const [validUntil, setValidUntil] = useState(quote?.validUntil ?? addDays(today, s.quoteValidityDays));
+  const [dueDate, setDueDate] = useState(invoice?.dueDate ?? addDays(today, s.invoiceDueDays));
+  const [items, setItems] = useState<LineItem[]>(existing?.items ? structuredClone(existing.items) : (seedItems ?? []));
+  const [discountType, setDiscountType] = useState<DiscountType>(existing?.discountType ?? "PERCENT");
+  const [discountValue, setDiscountValue] = useState(existing?.discountValue ?? 0);
+  const [vatRate, setVatRate] = useState(existing?.vatRate ?? s.defaultVatRate);
+  const [deliveryCharge, setDeliveryCharge] = useState(existing?.deliveryCharge ?? 0);
+  const [advancePercent, setAdvancePercent] = useState(quote?.advancePercent ?? (initialKind === "PROFORMA" ? 50 : 0));
+  const [billingModel, setBillingModel] = useState<BillingModel>(
+    existing?.billingModel ?? (initialKind === "PROFORMA" ? "ADVANCE_BALANCE" : "CASH_MEMO"),
+  );
+  const [notes, setNotes] = useState(existing?.notes ?? (mode === "INVOICE" ? s.invoiceTerms : s.quoteTerms));
+  const [newCustomer, setNewCustomer] = useState(false);
+  const [productQuery, setProductQuery] = useState("");
+
+  const customer = db.customers.find((c) => c.id === customerId);
+  const useDealer = customer && (customer.category === "DEALER" || customer.category === "DESIGNER");
+  const totals = useMemo(() => calcTotals(items, discountType, discountValue, vatRate, deliveryCharge), [items, discountType, discountValue, vatRate, deliveryCharge]);
+  const discPct = discountPercent(totals);
+  const approval = mode === "QUOTE" && needsApproval(totals);
+  const cap = s.discountCaps[me.role];
+
+  const setItem = (id: string, patch: Partial<LineItem>) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
+
+  const addProduct = (pid: string) => {
+    const p = db.products.find((x) => x.id === pid);
+    if (!p) return;
+    const price = useDealer && p.dealerPrice > 0 ? p.dealerPrice : p.price;
+    setItems((l) => [...l, { id: uid("l"), productId: p.id, description: p.name, quantity: 1, unit: p.unit, unitPrice: price, lineDiscount: 0 }]);
+    setProductQuery("");
+  };
+  const addCustom = () => setItems((l) => [...l, { id: uid("l"), description: "", quantity: 1, unit: "PIECE", unitPrice: 0, lineDiscount: 0 }]);
+  const move = (idx: number, dir: -1 | 1) =>
+    setItems((l) => {
+      const n = [...l];
+      const j = idx + dir;
+      if (j < 0 || j >= n.length) return l;
+      [n[idx], n[j]] = [n[j], n[idx]];
+      return n;
+    });
+
+  const matches = productQuery.trim()
+    ? db.products.filter((p) => (p.name + " " + p.sku).toLowerCase().includes(productQuery.toLowerCase())).slice(0, 8)
+    : [];
+
+  const save = (preview: boolean) => {
+    const clean = items.filter((i) => i.description.trim() && i.quantity > 0);
+    if (!clean.length) return alert("Add at least one line item with a description and quantity.");
+    const common = { customerId, subject, date, items: clean, discountType, discountValue, vatRate, deliveryCharge, notes };
+    if (mode === "QUOTE") {
+      const q = saveQuotation({ ...(quote ? { id: quote.id } : {}), ...common, kind, validUntil, advancePercent, billingModel });
+      if (q.status === "PENDING_APPROVAL") alert(`Discount ${discPct.toFixed(1)}% is above your limit (${cap}%). Saved as PENDING APPROVAL — an Owner/Manager must approve it before sending.`);
+      onSaved(preview ? q.id : "");
+    } else {
+      const inv = saveInvoice({ ...(invoice ? { id: invoice.id } : {}), ...common, dueDate, billingModel });
+      onSaved(preview ? inv.id : "");
+    }
+    onClose();
+  };
+
+  const title =
+    mode === "INVOICE"
+      ? invoice
+        ? `Edit Invoice ${invoice.number}`
+        : "Create Invoice / Cash Memo (INV)"
+      : quote
+        ? `Edit ${quote.number}`
+        : kind === "PROFORMA"
+          ? "Create Proforma Invoice / Quotation Invoice (PI)"
+          : "Create Quotation / Estimate (QT)";
+
+  return (
+    <>
+      <Modal
+        open
+        onClose={onClose}
+        title={title}
+        subtitle={mode === "INVOICE" ? `Generates INV-XXXX-XXXXX • prepared by ${me.name}` : kind === "PROFORMA" ? "Generates PI-XXXX-XXXXX with advance payment request" : "Generates QT-XXXX-XXXXX (pure quote, client not paying yet)"}
+        icon={mode === "INVOICE" ? "receipt" : "file-text"}
+        width="max-w-6xl"
+        footer={
+          <>
+            <span className="mr-auto text-xs text-slate-400">
+              Grand Total: <b className="text-white font-mono text-sm">{money(totals.grandTotal)}</b>
+            </span>
+            <Btn onClick={onClose}>Cancel</Btn>
+            <Btn icon="save" onClick={() => save(false)}>
+              Save
+            </Btn>
+            <Btn variant="amber" icon="eye" onClick={() => save(true)}>
+              Save &amp; Preview
+            </Btn>
+          </>
+        }
+      >
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-5">
+            {mode === "QUOTE" && !quote && (
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Document Kind</span>
+                <div className="grid sm:grid-cols-2 gap-2.5 mt-1.5">
+                  {(
+                    [
+                      ["QUOTATION", "Price Estimate / Standard Quote", "Pure quotation: client is not paying anything now"],
+                      ["PROFORMA", "Proforma Invoice (PI - Corporate / Work Order)", "Requests advance payment before delivery"],
+                    ] as const
+                  ).map(([k, t, d]) => (
+                    <button
+                      type="button"
+                      key={k}
+                      onClick={() => {
+                        setKind(k);
+                        setAdvancePercent(k === "PROFORMA" ? 50 : 0);
+                        setBillingModel(k === "PROFORMA" ? "ADVANCE_BALANCE" : "CASH_MEMO");
+                      }}
+                      className={cls(
+                        "text-left p-3 rounded-xl border transition-colors",
+                        kind === k ? (k === "PROFORMA" ? "border-indigo-500/60 bg-indigo-500/10" : "border-amber-500/60 bg-amber-500/10") : "border-slate-800 bg-slate-950/40 hover:border-slate-700",
+                      )}
+                    >
+                      <p className={cls("text-xs font-bold", kind === k ? (k === "PROFORMA" ? "text-indigo-300" : "text-amber-300") : "text-slate-200")}>{t}</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">{d}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <Field label="Customer / Client Name (To:)">
+                <div className="flex gap-2">
+                  <select className={inputCls} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+                    {db.customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} — {c.phone}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={() => setNewCustomer(true)} title="Add new customer" className="px-3 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25">
+                    <Icon name="plus" size={16} />
+                  </button>
+                </div>
+              </Field>
+              <Field label="Client Reference / Subject">
+                <input className={inputCls} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Living room wallpaper – Gulshan flat" />
+              </Field>
+              <Field label="Date">
+                <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
+              </Field>
+              {mode === "QUOTE" ? (
+                <Field label="Valid Until">
+                  <input type="date" className={inputCls} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+                </Field>
+              ) : (
+                <Field label="Payment Due Date">
+                  <input type="date" className={inputCls} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                </Field>
+              )}
+            </div>
+            {useDealer && <p className="text-[11px] text-amber-300/80 -mt-2">★ {customer?.category === "DEALER" ? "Dealer" : "Designer"} customer — catalog items are added at Dealer Price where available.</p>}
+
+            {/* Line items */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Document Line Items</span>
+                <span className="text-[11px] text-slate-500">{items.length} item(s)</span>
+              </div>
+              <div className="rounded-xl border border-slate-800 overflow-hidden">
+                <div className="hidden md:grid grid-cols-[1fr_80px_90px_100px_90px_100px_56px] gap-2 px-3 py-2 bg-slate-950/60 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <span>Description</span>
+                  <span>Quantity</span>
+                  <span>Unit</span>
+                  <span>Rate (৳)</span>
+                  <span>Discount</span>
+                  <span className="text-right">Line Total (৳)</span>
+                  <span />
+                </div>
+                {items.length === 0 && <div className="px-3 py-6 text-center text-xs text-slate-500">No items yet — search the catalog below or add a custom line.</div>}
+                {items.map((it, idx) => (
+                  <div key={it.id} className="grid grid-cols-2 md:grid-cols-[1fr_80px_90px_100px_90px_100px_56px] gap-2 px-3 py-2 border-t border-slate-800/80 items-center">
+                    <input className={cls(inputCls, "col-span-2 md:col-span-1 py-1.5")} value={it.description} onChange={(e) => setItem(it.id, { description: e.target.value })} placeholder="Item / work description" />
+                    <input type="number" min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.quantity} onChange={(e) => setItem(it.id, { quantity: Number(e.target.value) })} aria-label="Quantity" />
+                    <select className={cls(inputCls, "py-1.5 text-xs")} value={it.unit} onChange={(e) => setItem(it.id, { unit: e.target.value })} aria-label="Unit">
+                      {UNITS.map((u) => (
+                        <option key={u}>{u}</option>
+                      ))}
+                    </select>
+                    <input type="number" min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.unitPrice} onChange={(e) => setItem(it.id, { unitPrice: Number(e.target.value) })} aria-label="Rate" />
+                    <input type="number" min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.lineDiscount} onChange={(e) => setItem(it.id, { lineDiscount: Number(e.target.value) })} aria-label="Line discount (৳)" title="Fixed taka discount on this line" />
+                    <span className="text-right text-sm font-mono font-semibold text-white">{(it.quantity * it.unitPrice - (it.lineDiscount || 0)).toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
+                    <div className="flex justify-end gap-0.5">
+                      <div className="flex flex-col">
+                        <button type="button" onClick={() => move(idx, -1)} className="text-slate-500 hover:text-white text-[10px] leading-none px-1" aria-label="Move up">
+                          ▲
+                        </button>
+                        <button type="button" onClick={() => move(idx, 1)} className="text-slate-500 hover:text-white text-[10px] leading-none px-1" aria-label="Move down">
+                          ▼
+                        </button>
+                      </div>
+                      <button type="button" onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} className="p-1 text-slate-500 hover:text-red-400" aria-label="Remove line">
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">
+                    <Icon name="search" size={14} />
+                  </span>
+                  <input className={cls(inputCls, "pl-9")} placeholder="+ Add Item from Catalog… (type name or SKU)" value={productQuery} onChange={(e) => setProductQuery(e.target.value)} />
+                  {matches.length > 0 && (
+                    <div className="absolute z-10 mt-1 w-full bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                      {matches.map((p) => (
+                        <button type="button" key={p.id} onClick={() => addProduct(p.id)} className="w-full text-left px-3 py-2 hover:bg-slate-800 flex justify-between gap-3 text-xs">
+                          <span className="text-slate-200">
+                            {p.name} <span className="text-slate-500 font-mono">{p.sku}</span>
+                          </span>
+                          <span className="font-mono text-amber-300 whitespace-nowrap">
+                            {money(useDealer && p.dealerPrice > 0 ? p.dealerPrice : p.price)}/{p.unit.toLowerCase()}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <Btn icon="plus" onClick={addCustom}>
+                  Custom Line
+                </Btn>
+              </div>
+            </div>
+
+            <Field label="Notes & Terms (printed on the document)">
+              <textarea rows={4} className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </Field>
+          </div>
+
+          {/* Right: pricing summary */}
+          <div className="space-y-4">
+            <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Document-Level Special Discount</span>
+              <div className="flex gap-2">
+                <select className={cls(inputCls, "w-36")} value={discountType} onChange={(e) => setDiscountType(e.target.value as DiscountType)}>
+                  <option value="PERCENT">Percentage (%)</option>
+                  <option value="AMOUNT">Fixed Taka (৳)</option>
+                </select>
+                <input type="number" min={0} step="any" className={cls(inputCls, "font-mono")} value={discountValue} onChange={(e) => setDiscountValue(Number(e.target.value))} placeholder="Discount value..." />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="VAT Rate">
+                  <select className={inputCls} value={vatRate} onChange={(e) => setVatRate(Number(e.target.value))}>
+                    <option value={0}>0% (Ex)</option>
+                    <option value={5}>5%</option>
+                    <option value={7.5}>7.5%</option>
+                    <option value={10}>10%</option>
+                    <option value={15}>15%</option>
+                  </select>
+                </Field>
+                <Field label="Delivery (৳)">
+                  <input type="number" min={0} className={cls(inputCls, "font-mono")} value={deliveryCharge} onChange={(e) => setDeliveryCharge(Number(e.target.value))} />
+                </Field>
+              </div>
+            </div>
+
+            <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
+              <Field label="Proposed Billing Model">
+                <select className={cls(inputCls, "text-xs")} value={billingModel} onChange={(e) => setBillingModel(e.target.value as BillingModel)}>
+                  {Object.entries(BILLING_LABEL).map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {mode === "QUOTE" && (
+                <Field label="Advance Payment Requirement">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[0, 30, 40, 50, 100].map((v) => (
+                      <button
+                        type="button"
+                        key={v}
+                        onClick={() => setAdvancePercent(v)}
+                        className={cls("px-2.5 py-1 rounded-lg text-[11px] font-bold border", advancePercent === v ? "bg-amber-500 text-slate-950 border-amber-500" : "bg-slate-800 text-slate-300 border-slate-700 hover:text-white")}
+                      >
+                        {v === 0 ? "0% (No Advance)" : `${v}%`}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
+              )}
+            </div>
+
+            <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-1.5 text-sm">
+              <Row label="Gross Subtotal" value={money(totals.subtotal)} />
+              {totals.lineDiscounts > 0 && <Row label="Line Discounts" value={`− ${money(totals.lineDiscounts)}`} tone="text-emerald-400" />}
+              {totals.docDiscount > 0 && <Row label={`Special Discount${discountType === "PERCENT" ? ` (${discountValue}%)` : ""}`} value={`− ${money(totals.docDiscount)}`} tone="text-emerald-400" />}
+              {totals.vat > 0 && <Row label={`Output VAT (${vatRate}%)`} value={money(totals.vat)} />}
+              {totals.delivery > 0 && <Row label="Delivery / Transport" value={money(totals.delivery)} />}
+              <div className="border-t border-slate-800 pt-2 mt-2 flex justify-between items-baseline">
+                <span className="text-xs font-bold text-slate-300">Grand Total:</span>
+                <span className="text-xl font-black font-mono text-amber-400">{money(totals.grandTotal)}</span>
+              </div>
+              {mode === "QUOTE" && advancePercent > 0 && <Row label={`Advance (${advancePercent}%)`} value={money((totals.grandTotal * advancePercent) / 100)} tone="text-indigo-300" />}
+              {totals.discountTotal > 0 && (
+                <p className="text-[11px] text-slate-500 pt-1">
+                  Total Discount ({discPct.toFixed(1)}%) • your limit: {cap}%
+                </p>
+              )}
+            </div>
+            {approval && (
+              <div className="flex gap-2 p-3 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-200 text-xs">
+                <Icon name="alert" size={16} className="shrink-0 mt-0.5" />
+                <span>
+                  Approval Required (Discount: {discPct.toFixed(1)}%). Your current role ({me.role}) can give up to {cap}%. This will be saved as <b>PENDING APPROVAL</b>.
+                </span>
+              </div>
+            )}
+            {mode === "INVOICE" && customer && customer.creditLimit > 0 && (
+              <p className="text-[11px] text-slate-400">Credit limit for {customer.name}: {money(customer.creditLimit)} • Terms {customer.termsDays}d</p>
+            )}
+          </div>
+        </div>
+      </Modal>
+      {newCustomer && <CustomerForm onClose={() => setNewCustomer(false)} onSaved={(c) => setCustomerId(c.id)} />}
+    </>
+  );
+}
+
+function Row({ label, value, tone = "text-slate-200" }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span className="text-xs text-slate-400">{label}</span>
+      <span className={cls("font-mono text-xs font-semibold", tone)}>{value}</span>
+    </div>
+  );
+}

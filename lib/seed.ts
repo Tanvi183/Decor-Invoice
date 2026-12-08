@@ -1,0 +1,110 @@
+import type { Customer, DB, Product, Settings } from "./types";
+
+export const DEFAULT_SETTINGS: Settings = {
+  shopName: "My Shop",
+  shortName: "My Shop",
+  tagline: "Delivering Quality, Ensuring Satisfaction",
+  address: "Shop address, Area, Dhaka",
+  phones: "01XXXXXXXXX",
+  email: "",
+  website: "",
+  vatBin: "",
+  logo: "",
+  bankName: "",
+  bankAccName: "",
+  bankAccNo: "",
+  bankBranch: "",
+  mfsNumbers: "",
+  signatoryName: "",
+  signatoryTitle: "Authorized Signatory",
+  signatoryPhone: "",
+  stampCity: "Dhaka",
+  quoteValidityDays: 15,
+  invoiceDueDays: 7,
+  defaultVatRate: 0,
+  quoteTerms:
+    "1. Prices are valid until the date shown above.\n2. 50% advance is required to confirm the work order.\n3. Delivery & installation timeline will be confirmed after advance payment.\n4. Custom-cut and wallpaper items are non-returnable.",
+  invoiceTerms:
+    "1. Goods once sold & installed are not refundable.\n2. Returnable items can be exchanged within 7 days in unused, boxed condition.\n3. Warranty is valid only with this invoice.",
+  showStamp: true,
+  showAmountInWords: true,
+  blankRows: 3,
+  staff: [
+    { id: "u-owner", name: "Owner", role: "OWNER", title: "Managing Director (Owner – 100% discount)" },
+    { id: "u-mgr", name: "Manager", role: "MANAGER", title: "Showroom Manager (up to 15% discount)" },
+    { id: "u-sales", name: "Sales Executive", role: "SALES", title: "Sales Executive (up to 5% discount)" },
+    { id: "u-acc", name: "Accountant", role: "ACCOUNTANT", title: "Accounts & Collections" },
+  ],
+  discountCaps: { OWNER: 100, MANAGER: 15, SALES: 5, ACCOUNTANT: 0 },
+};
+
+const p = (
+  id: string,
+  name: string,
+  sku: string,
+  category: Product["category"],
+  unit: Product["unit"],
+  price: number,
+  dealerPrice: number,
+  spec: string,
+  returnable: boolean,
+  warrantyYears = 0,
+): Product => ({ id, name, sku, category, unit, price, dealerPrice, vatRate: 0, spec, returnable, warrantyYears, stock: null });
+
+export const SAMPLE_PRODUCTS: Product[] = [
+  p("p1", "Floral Wallpaper WFW0010 (Roll 57 sqft)", "WFW-0010", "WALLPAPER", "ROLL", 1300, 1050, "1.75 ft × 33 ft", false),
+  p("p2", "3D Golden Lattice Wallpaper (Roll 57 sqft)", "W3D-0102", "WALLPAPER", "ROLL", 2000, 1650, "1.75 ft × 33 ft", false),
+  p("p3", "European Textured Wallpaper (Roll 57 sqft)", "WEU-0215", "WALLPAPER", "ROLL", 1850, 0, "1.75 ft × 33 ft", false),
+  p("p4", "3D Brick Foam Wall Sticker (70×77 cm)", "WFM-7077", "WALLPAPER", "PIECE", 160, 0, "2.3 ft × 2.5 ft", true),
+  p("p5", "Luxury Charcoal Louver Wall Panel (8×2 ft)", "PNL-CHR-01", "WALL_PANEL", "PIECE", 2000, 1700, "2 ft × 8 ft", true, 2),
+  p("p6", "PU Stone Wall Panel – Oasis Grid (4×2 ft)", "PNL-PU-04", "WALL_PANEL", "PIECE", 2500, 2100, "2 ft × 4 ft", true, 3),
+  p("p7", "WPC Fluted Wall Panel (9.5 ft × 6 in)", "PNL-WPC-09", "WALL_PANEL", "PIECE", 950, 0, "0.5 ft × 9.5 ft", true, 2),
+  p("p8", "Acoustic Slat Wood Panel (8×2 ft)", "PNL-ACU-02", "WALL_PANEL", "PIECE", 3200, 0, "2 ft × 8 ft", true, 2),
+  p("p9", "Laminated Wooden Floor 8mm", "FLR-WD-140", "FLOOR", "SQFT", 140, 120, "23.4 sqft/box", true, 5),
+  p("p10", "SPC Click-Lock Waterproof Flooring 5mm", "FLR-SPC-185", "FLOOR", "SQFT", 185, 160, "24 sqft/box", true, 5),
+  p("p11", "Self-Adhesive PVC Floor Sticker Plank", "FLR-PVC-105", "FLOOR", "SQFT", 105, 0, "", true),
+  p("p12", "Office Solid Floor Carpet (Roll 12 ft wide)", "CRP-SLD-65", "FLOOR", "SQFT", 65, 0, "12 ft wide roll", false),
+  p("p13", "Luxury Design Floor Carpet (Roll 12 ft wide)", "CRP-DSN-120", "FLOOR", "SQFT", 120, 0, "12 ft wide roll", false),
+  p("p14", "Artificial Turf Grass 35mm (Roll 6.5 ft wide)", "GRS-ART-130", "FLOOR", "SQFT", 130, 0, "6.5 ft wide roll", false),
+  p("p15", "Vertical Window Blind (Custom Size)", "BLD-VRT-70", "BLIND", "SQFT", 70, 0, "Min 12 sqft / window", false, 1),
+  p("p16", "Double-Layer Zebra Roller Blind", "BLD-ZBR-165", "BLIND", "SQFT", 165, 0, "Min 12 sqft / window", false, 1),
+  p("p17", "3D Embossed Frosted Glass Paper", "GLS-3D-35", "GLASS_PAPER", "SQFT", 35, 0, "", false),
+  p("p18", "Custom HPL Modular Kitchen Cabinet", "KIT-HPL-1450", "KITCHEN", "SQFT", 1450, 0, "", false, 3),
+  p("p19", "PS Decorative Wall Moulding Profile (8 ft)", "OTH-MLD-8", "OTHERS", "PIECE", 420, 0, "8 ft", true),
+  p("p20", "PVD Gold Mirror Steel Strip T-Profile (8 ft)", "OTH-SST-8", "OTHERS", "PIECE", 550, 0, "8 ft", true),
+  p("p21", "Wallpaper Installation Charge (with glue)", "SRV-INS-WP", "SERVICE", "ROLL", 300, 0, "", false),
+  p("p22", "Flooring Installation (Foam + Skirting labour)", "SRV-INS-FL", "SERVICE", "SQFT", 25, 0, "", false),
+  p("p23", "Wall Panel Installation Labour", "SRV-INS-PN", "SERVICE", "PIECE", 250, 0, "", false),
+  p("p24", "Site Visit & Measurement", "SRV-VISIT", "SERVICE", "JOB", 500, 0, "Adjustable against order", false),
+  p("p25", "Transport / Delivery (Inside Dhaka)", "SRV-TRIP", "SERVICE", "TRIP", 800, 0, "", false),
+];
+
+export const WALK_IN: Customer = {
+  id: "c-walkin",
+  name: "Walk-in Cash Customer",
+  phone: "01700-000000",
+  email: "",
+  address: "Dhaka",
+  category: "RETAIL",
+  bin: "",
+  creditLimit: 0,
+  termsDays: 0,
+  notes: "",
+  createdAt: "2026-01-01",
+};
+
+export function freshDB(): DB {
+  return {
+    version: 1,
+    settings: structuredClone(DEFAULT_SETTINGS),
+    customers: [structuredClone(WALK_IN)],
+    products: structuredClone(SAMPLE_PRODUCTS),
+    quotations: [],
+    invoices: [],
+    payments: [],
+    creditNotes: [],
+    counters: {},
+    activity: [],
+    currentUserId: "u-owner",
+  };
+}

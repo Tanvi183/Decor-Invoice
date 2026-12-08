@@ -1,36 +1,24 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Shop Billing — Quotation, Invoice & Billing System
 
-## Getting Started
-
-First, run the development server:
+Next.js 16 + Tailwind 4. All data is stored in the browser (localStorage), so use **Settings → Download Backup** regularly.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm run build && npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## First run
+1. Open **Settings** and enter your shop name, logo, address, phones, bank / bKash details and signatory. These print on every document.
+2. Edit or replace the sample products in **Products**.
+3. Add customers, then create quotations from **Quotations & PI**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Flow
+Quotation (QT) → Proforma (PI, with an advance request) → Invoice (INV) → Money Receipt (MR) → Credit Note (CN) if goods come back.
+Numbers are per Bangladesh fiscal year (July–June), e.g. `QT-2627-00001`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Where things live
+- `lib/store.tsx`: all data and business rules (totals, FIFO payment allocation, approvals)
+- `lib/format.ts`: money, dates, fiscal year, amount in words (Lakh/Crore)
+- `components/DocSheet.tsx`: the printed A4 document layout
+- `app/*/page.tsx`: one page per menu item
