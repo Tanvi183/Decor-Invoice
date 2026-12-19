@@ -16,7 +16,8 @@ export const BILLING_LABEL: Record<BillingModel, string> = {
   CREDIT: "Corporate Credit (Net 30 days full credit)",
 };
 
-const UNITS = ["PIECE", "ROLL", "SQFT", "BOX", "RFT", "JOB", "TRIP", "SET"];
+const UNITS = ["PIECE", "ROLL", "SQFT", "BOX", "RFT", "JOB", "TRIP", "SET", "LUMP"];
+const unitLabel = (u: string) => (u === "LUMP" ? "AMT" : u);
 
 type Mode = "QUOTE" | "INVOICE";
 
@@ -142,6 +143,23 @@ export function DocumentForm({
     setProductQuery("");
   };
   const addCustom = () => (touch(), setItems((l) => [...l, { id: uid("l"), description: "", quantity: 1, unit: "PIECE", unitPrice: 0, lineDiscount: 0 }]));
+  // Line just added by a quick button: its rate (or name) box gets the cursor
+  const [focusLine, setFocusLine] = useState<{ id: string; field: "rate" | "name" } | null>(null);
+  /** Quick extra charges. "LUMP" lines are a single amount (qty/rate stay blank on the print). */
+  const addCharge = (kind: "FITTING" | "CONDITION" | "TRANSPORT" | "OTHER") => {
+    touch();
+    const id = uid("l");
+    if (kind === "FITTING") {
+      // Same quantity & unit as the last measured item (e.g. 684 sft of grass → 684 sft fitting)
+      const base = [...items].reverse().find((i) => i.unit !== "LUMP" && i.quantity > 0);
+      setItems((l) => [...l, { id, description: "Fitting charge", quantity: base?.quantity ?? 1, unit: base?.unit ?? "JOB", unitPrice: 0, lineDiscount: 0 }]);
+      setFocusLine({ id, field: "rate" });
+      return;
+    }
+    const description = kind === "CONDITION" ? "Condition charge" : kind === "TRANSPORT" ? "Transport cost" : "";
+    setItems((l) => [...l, { id, description, quantity: 1, unit: "LUMP", unitPrice: 0, lineDiscount: 0 }]);
+    setFocusLine({ id, field: kind === "OTHER" ? "name" : "rate" });
+  };
   const move = (idx: number, dir: -1 | 1) =>
     setItems((l) => {
       const n = [...l];
@@ -325,14 +343,40 @@ export function DocumentForm({
                 {items.length === 0 && <div className="px-3 py-6 text-center text-xs text-slate-500">No items yet — search the catalog below or add a custom line.</div>}
                 {items.map((it, idx) => (
                   <div key={it.id} className="grid grid-cols-2 md:grid-cols-[1fr_80px_90px_100px_90px_100px_56px] gap-2 px-3 py-2 border-t border-slate-800/80 items-center">
-                    <input className={cls(inputCls, "col-span-2 md:col-span-1 py-1.5")} value={it.description} onChange={(e) => setItem(it.id, { description: e.target.value })} placeholder="Item / work description" />
-                    <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.quantity} onChange={(n) => setItem(it.id, { quantity: n })} aria-label="Quantity" />
-                    <select className={cls(inputCls, "py-1.5 text-xs")} value={it.unit} onChange={(e) => setItem(it.id, { unit: e.target.value })} aria-label="Unit">
+                    <input
+                      className={cls(inputCls, "col-span-2 md:col-span-1 py-1.5")}
+                      value={it.description}
+                      onChange={(e) => setItem(it.id, { description: e.target.value })}
+                      placeholder={it.unit === "LUMP" ? "Charge name (e.g. Condition charge)" : "Item / work description"}
+                      autoFocus={focusLine?.id === it.id && focusLine.field === "name"}
+                    />
+                    {it.unit === "LUMP" ? (
+                      <span className="text-center text-slate-500 text-sm" title="Amount-only line: no quantity">—</span>
+                    ) : (
+                      <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.quantity} onChange={(n) => setItem(it.id, { quantity: n })} aria-label="Quantity" />
+                    )}
+                    <select
+                      className={cls(inputCls, "py-1.5 text-xs")}
+                      value={it.unit}
+                      onChange={(e) => setItem(it.id, e.target.value === "LUMP" ? { unit: "LUMP", quantity: 1 } : { unit: e.target.value, quantity: it.unit === "LUMP" ? 1 : it.quantity })}
+                      aria-label="Unit"
+                    >
                       {UNITS.map((u) => (
-                        <option key={u}>{u}</option>
+                        <option key={u} value={u}>
+                          {unitLabel(u)}
+                        </option>
                       ))}
                     </select>
-                    <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.unitPrice} onChange={(n) => setItem(it.id, { unitPrice: n })} aria-label="Rate" />
+                    <NumInput
+                      min={0}
+                      step="any"
+                      className={cls(inputCls, "py-1.5 font-mono")}
+                      value={it.unitPrice}
+                      onChange={(n) => setItem(it.id, { unitPrice: n })}
+                      aria-label={it.unit === "LUMP" ? "Amount" : "Rate"}
+                      placeholder={it.unit === "LUMP" ? "Amount" : "0"}
+                      autoFocus={focusLine?.id === it.id && focusLine.field === "rate"}
+                    />
                     <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.lineDiscount} onChange={(n) => setItem(it.id, { lineDiscount: n })} aria-label="Line discount (৳)" title="Fixed taka discount on this line" />
                     <span className="text-right text-sm font-mono font-semibold text-white">{(it.quantity * it.unitPrice - (it.lineDiscount || 0)).toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
                     <div className="flex justify-end gap-0.5">
@@ -397,13 +441,28 @@ export function DocumentForm({
                 <Btn icon="plus" onClick={addCustom}>
                   Custom Line
                 </Btn>
-                <Btn
-                  icon="plus"
-                  title="Adds a Transport cost line printed with dots (to be filled later)"
-                  onClick={() => setItems((l) => [...l, { id: uid("l"), description: "Transport cost", quantity: 0, unit: "TRIP", unitPrice: 0, lineDiscount: 0 }])}
-                >
-                  Transport Line
-                </Btn>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-slate-500 mr-1">Add charge:</span>
+                {(
+                  [
+                    ["FITTING", "Fitting charge", "Same quantity as the item above — just type the rate"],
+                    ["CONDITION", "Condition charge", "One amount (quantity and rate stay blank on the print)"],
+                    ["TRANSPORT", "Transport cost", "One amount — leave 0 to print dots and fill in by hand"],
+                    ["OTHER", "Other charge", "Any other charge: type its name and amount"],
+                  ] as const
+                ).map(([k, label, tip]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    title={tip}
+                    onClick={() => addCharge(k)}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium border border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+                  >
+                    <Icon name="plus" size={12} />
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>

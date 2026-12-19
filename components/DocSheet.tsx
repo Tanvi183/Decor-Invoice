@@ -135,8 +135,8 @@ export function Sheet(p: SheetProps) {
           </thead>
           <tbody>
             {items.map((e, i) => {
-              const placeholder = !e.quantity && !e.unitPrice;
-              const lump = e.unit === "LUMP"; // amount-only line (e.g. transport)
+              const lump = e.unit === "LUMP"; // amount-only line (transport, condition charge…)
+              const placeholder = lump ? !e.unitPrice : !e.quantity && !e.unitPrice; // nothing entered yet → dots
               return (
                 <tr key={e.id} className="h-[37px]">
                   <td className={cls(CELL, "px-3 text-lg font-semibold")}>{i + 1}</td>
