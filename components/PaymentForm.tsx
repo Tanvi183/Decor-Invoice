@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Btn, Field, Modal, inputCls } from "./ui";
+import { Btn, Field, Modal, inputCls, NumInput } from "./ui";
 import { Combobox } from "./Combobox";
 import { confirmDialog, toast } from "./dialogs";
 import { customerAdvance, fifoAllocate, invoiceInfo, useStore } from "@/lib/store";
@@ -111,7 +111,7 @@ export function PaymentForm({ customerId: initialCustomer, invoiceId, onClose, o
         </Field>
         <Field label="Amount in Taka (৳)">
           <div className="flex gap-2">
-            <input type="number" min={0} step="any" className={cls(inputCls, "font-mono text-lg font-bold")} value={amount || ""} onChange={(e) => changeAmount(Number(e.target.value))} />
+            <NumInput min={0} step="any" className={cls(inputCls, "font-mono text-lg font-bold")} value={amount || ""} onChange={(n) => changeAmount(n)} />
             {totalDue > 0 && (
               <button type="button" onClick={() => changeAmount(totalDue)} className="px-3 text-[11px] font-bold rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
                 Pay Full Due
@@ -173,13 +173,12 @@ export function PaymentForm({ customerId: initialCustomer, invoiceId, onClose, o
                       {mode === "FIFO" ? (
                         <span className={cls("font-mono w-28 text-right font-bold", fifoAmt ? "text-emerald-300" : "text-slate-600")}>{money(fifoAmt)}</span>
                       ) : (
-                        <input
-                          type="number"
+                        <NumInput
                           min={0}
                           step="any"
                           className={cls(inputCls, "w-28 py-1 font-mono text-xs")}
                           value={custom[inv.id] ?? ""}
-                          onChange={(e) => setCustom((c) => ({ ...c, [inv.id]: Number(e.target.value) }))}
+                          onChange={(n) => setCustom((c) => ({ ...c, [inv.id]: n }))}
                         />
                       )}
                     </div>

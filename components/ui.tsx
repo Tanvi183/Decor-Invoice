@@ -472,3 +472,42 @@ export function PageFrame({
     </div>
   );
 }
+
+/* ---------- Number box: no stuck "0", no leading zeros ---------- */
+export function NumInput({
+  value,
+  onChange,
+  placeholder = "0",
+  ...rest
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
+  value: number | "" | null | undefined;
+  onChange: (n: number) => void;
+}) {
+  const num = typeof value === "number" && Number.isFinite(value) ? value : 0;
+  const [text, setText] = useState(num ? String(num) : "");
+  const [seen, setSeen] = useState(num);
+  // The value changed from outside (e.g. a product was picked): show it
+  if (num !== seen) {
+    setSeen(num);
+    if ((text === "" || text === "." ? 0 : Number(text)) !== num) setText(num ? String(num) : "");
+  }
+  return (
+    <input
+      {...rest}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      data-num=""
+      placeholder={placeholder}
+      value={text}
+      onChange={(e) => {
+        let t = e.target.value.replace(/[^\d.]/g, "");
+        const dot = t.indexOf(".");
+        if (dot >= 0) t = t.slice(0, dot + 1) + t.slice(dot + 1).replace(/\./g, "");
+        t = t.replace(/^0+(?=\d)/, "");
+        setText(t);
+        onChange(t === "" || t === "." ? 0 : Number(t));
+      }}
+    />
+  );
+}

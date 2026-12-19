@@ -3,7 +3,7 @@
 
 import { confirmDialog, promptDialog, toast } from "@/components/dialogs";
 import { useRef, useState } from "react";
-import { Btn, Field, PageHeader, Panel, inputCls } from "@/components/ui";
+import { Btn, Field, PageHeader, Panel, inputCls, NumInput } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { ShopLogo } from "@/components/AppShell";
 import { DocViewer } from "@/components/DocSheet";
@@ -161,10 +161,10 @@ export default function SettingsPage() {
         <Panel title="Document Defaults" subtitle="Validity, due dates, VAT and printed terms" icon="file-text" tone="indigo">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <Field label="Quote valid (days)">
-              <input type="number" min={1} className={inputCls} value={s.quoteValidityDays} onChange={(e) => set("quoteValidityDays", Number(e.target.value))} disabled={!isOwner} />
+              <NumInput min={1} className={inputCls} value={s.quoteValidityDays} onChange={(n) => set("quoteValidityDays", n)} disabled={!isOwner} />
             </Field>
             <Field label="Invoice due (days)">
-              <input type="number" min={0} className={inputCls} value={s.invoiceDueDays} onChange={(e) => set("invoiceDueDays", Number(e.target.value))} disabled={!isOwner} />
+              <NumInput min={0} className={inputCls} value={s.invoiceDueDays} onChange={(n) => set("invoiceDueDays", n)} disabled={!isOwner} />
             </Field>
             <Field label="Default VAT %">
               <select className={inputCls} value={s.defaultVatRate} onChange={(e) => set("defaultVatRate", Number(e.target.value))} disabled={!isOwner}>
@@ -176,7 +176,7 @@ export default function SettingsPage() {
               </select>
             </Field>
             <Field label="Table rows on print">
-              <input type="number" min={1} max={20} className={inputCls} value={s.tableRows} onChange={(e) => set("tableRows", Number(e.target.value))} disabled={!isOwner} />
+              <NumInput min={1} max={20} className={inputCls} value={s.tableRows} onChange={(n) => set("tableRows", n)} disabled={!isOwner} />
             </Field>
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-slate-300">
@@ -237,7 +237,7 @@ export default function SettingsPage() {
           <div className="grid grid-cols-4 gap-2 pt-2">
             {ROLES.map((r) => (
               <Field key={r} label={`${r} max %`}>
-                <input aria-label={`${r} discount limit (%)`} type="number" min={0} max={100} className={inputCls} value={s.discountCaps[r]} onChange={(e) => set("discountCaps", { ...s.discountCaps, [r]: Number(e.target.value) })} disabled={!isOwner} />
+                <NumInput aria-label={`${r} discount limit (%)`} min={0} max={100} className={inputCls} value={s.discountCaps[r]} onChange={(n) => set("discountCaps", { ...s.discountCaps, [r]: n })} disabled={!isOwner} />
               </Field>
             ))}
           </div>

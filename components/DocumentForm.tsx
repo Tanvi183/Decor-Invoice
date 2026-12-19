@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { confirmDialog, toast } from "./dialogs";
-import { Btn, Field, Modal, PageFrame, inputCls } from "./ui";
+import { Btn, Field, Modal, PageFrame, inputCls, NumInput } from "./ui";
 import { Icon } from "./Icon";
 import { docTotals, quoteAdvance, useStore } from "@/lib/store";
 import { addDays, calcTotals, cls, discountPercent, money, uid } from "@/lib/format";
@@ -326,14 +326,14 @@ export function DocumentForm({
                 {items.map((it, idx) => (
                   <div key={it.id} className="grid grid-cols-2 md:grid-cols-[1fr_80px_90px_100px_90px_100px_56px] gap-2 px-3 py-2 border-t border-slate-800/80 items-center">
                     <input className={cls(inputCls, "col-span-2 md:col-span-1 py-1.5")} value={it.description} onChange={(e) => setItem(it.id, { description: e.target.value })} placeholder="Item / work description" />
-                    <input type="number" min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.quantity} onChange={(e) => setItem(it.id, { quantity: Number(e.target.value) })} aria-label="Quantity" />
+                    <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.quantity} onChange={(n) => setItem(it.id, { quantity: n })} aria-label="Quantity" />
                     <select className={cls(inputCls, "py-1.5 text-xs")} value={it.unit} onChange={(e) => setItem(it.id, { unit: e.target.value })} aria-label="Unit">
                       {UNITS.map((u) => (
                         <option key={u}>{u}</option>
                       ))}
                     </select>
-                    <input type="number" min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.unitPrice} onChange={(e) => setItem(it.id, { unitPrice: Number(e.target.value) })} aria-label="Rate" />
-                    <input type="number" min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.lineDiscount} onChange={(e) => setItem(it.id, { lineDiscount: Number(e.target.value) })} aria-label="Line discount (৳)" title="Fixed taka discount on this line" />
+                    <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.unitPrice} onChange={(n) => setItem(it.id, { unitPrice: n })} aria-label="Rate" />
+                    <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.lineDiscount} onChange={(n) => setItem(it.id, { lineDiscount: n })} aria-label="Line discount (৳)" title="Fixed taka discount on this line" />
                     <span className="text-right text-sm font-mono font-semibold text-white">{(it.quantity * it.unitPrice - (it.lineDiscount || 0)).toLocaleString("en-US", { maximumFractionDigits: 2 })}</span>
                     <div className="flex justify-end gap-0.5">
                       <div className="flex flex-col">
@@ -412,17 +412,17 @@ export function DocumentForm({
           <div className={cls("space-y-4 lg:sticky self-start min-w-0", asPage ? "lg:top-32" : "lg:top-0")}>
             <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
               <Field label="Discount (৳)">
-                <input type="number" min={0} step="any" className={cls(inputCls, "font-mono")} value={discountValue} onChange={(e) => setDiscountValue(Number(e.target.value))} placeholder="0" />
+                <NumInput min={0} step="any" className={cls(inputCls, "font-mono")} value={discountValue} onChange={(n) => setDiscountValue(n)} placeholder="0" />
               </Field>
               <Field label="Delivery (৳)">
-                <input type="number" min={0} className={cls(inputCls, "font-mono")} value={deliveryCharge} onChange={(e) => setDeliveryCharge(Number(e.target.value))} />
+                <NumInput min={0} className={cls(inputCls, "font-mono")} value={deliveryCharge} onChange={(n) => setDeliveryCharge(n)} />
               </Field>
             </div>
 
             <div className={cls("bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3", mode !== "QUOTE" && "hidden")}>
               {mode === "QUOTE" && (
                 <Field label="Advance (৳)" hint="Amount the customer pays in advance — leave 0 if none">
-                  <input type="number" min={0} step="any" className={cls(inputCls, "font-mono")} value={advanceAmount} onChange={(e) => setAdvanceAmount(Math.max(0, Number(e.target.value)))} placeholder="0" />
+                  <NumInput min={0} step="any" className={cls(inputCls, "font-mono")} value={advanceAmount} onChange={(n) => setAdvanceAmount(Math.max(0, n))} placeholder="0" />
                 </Field>
               )}
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Btn, Field, Modal, inputCls } from "./ui";
+import { Btn, Field, Modal, inputCls, NumInput } from "./ui";
 import { Combobox } from "./Combobox";
 import { toast } from "./dialogs";
 import { useStore } from "@/lib/store";
@@ -123,15 +123,14 @@ export function CreditNoteForm({ invoiceId: initial, onClose, onSaved }: { invoi
                     <span className={r.ok ? "text-emerald-400" : "text-red-400"}>{r.note}</span>
                   </p>
                 </div>
-                <input
-                  type="number"
+                <NumInput
                   min={0}
                   max={left}
                   step="any"
                   placeholder="Return Qty"
                   className={cls(inputCls, "w-28 py-1 font-mono text-xs")}
                   value={qty[l.id] ?? ""}
-                  onChange={(e) => setQty((q) => ({ ...q, [l.id]: Math.max(0, Math.min(left, Number(e.target.value))) }))}
+                  onChange={(n) => setQty((q) => ({ ...q, [l.id]: Math.max(0, Math.min(left, n)) }))}
                 />
               </div>
             );
@@ -147,7 +146,7 @@ export function CreditNoteForm({ invoiceId: initial, onClose, onSaved }: { invoi
           </select>
         </Field>
         <Field label="Restocking Fee (% of return subtotal)">
-          <input type="number" min={0} max={100} className={inputCls} value={fee} onChange={(e) => setFee(Number(e.target.value))} />
+          <NumInput min={0} max={100} className={inputCls} value={fee} onChange={(n) => setFee(n)} />
         </Field>
         <Field label="Notes / Reason Details" className="sm:col-span-2">
           <input className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} />

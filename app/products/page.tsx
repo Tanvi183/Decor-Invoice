@@ -4,7 +4,7 @@
 import { confirmDialog, toast } from "@/components/dialogs";
 import { useState } from "react";
 import { useHandoff } from "@/lib/handoff";
-import { Btn, EmptyState, Field, IconBtn, Modal, PageHeader, SearchBox, Table, inputCls, tdCls } from "@/components/ui";
+import { Btn, EmptyState, Field, IconBtn, Modal, PageHeader, SearchBox, Table, inputCls, tdCls, NumInput } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { cls, money } from "@/lib/format";
 import type { Product, ProductCategory, Unit } from "@/lib/types";
@@ -179,10 +179,10 @@ function ProductForm({ initial, onClose }: { initial?: Product; onClose: () => v
           </select>
         </Field>
         <Field label="List Price (৳)">
-          <input type="number" min={0} className={inputCls} value={p.price} onChange={(e) => set("price", Number(e.target.value))} />
+          <NumInput min={0} className={inputCls} value={p.price} onChange={(n) => set("price", n)} />
         </Field>
         <Field label="Dealer Price (৳)" hint="0 = same as list price">
-          <input type="number" min={0} className={inputCls} value={p.dealerPrice} onChange={(e) => set("dealerPrice", Number(e.target.value))} />
+          <NumInput min={0} className={inputCls} value={p.dealerPrice} onChange={(n) => set("dealerPrice", n)} />
         </Field>
         <Field label="VAT %">
           <select className={inputCls} value={p.vatRate} onChange={(e) => set("vatRate", Number(e.target.value))}>
@@ -194,7 +194,7 @@ function ProductForm({ initial, onClose }: { initial?: Product; onClose: () => v
           </select>
         </Field>
         <Field label="Warranty (years)">
-          <input type="number" min={0} className={inputCls} value={p.warrantyYears} onChange={(e) => set("warrantyYears", Number(e.target.value))} />
+          <NumInput min={0} className={inputCls} value={p.warrantyYears} onChange={(n) => set("warrantyYears", n)} />
         </Field>
         <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2">
           <input type="checkbox" checked={p.returnable} onChange={(e) => set("returnable", e.target.checked)} className="accent-amber-500" />

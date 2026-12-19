@@ -69,7 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let fresh: HTMLInputElement | null = null;
     const focus = (e: FocusEvent) => {
       const t = e.target;
-      if (t instanceof HTMLInputElement && t.type === "number") {
+      if (t instanceof HTMLInputElement && (t.type === "number" || t.dataset.num !== undefined)) {
         fresh = t;
         t.select();
       }
