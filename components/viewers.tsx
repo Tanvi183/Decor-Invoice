@@ -95,7 +95,7 @@ export function InvoiceViewer({ inv, onClose, actions }: { inv: Invoice; onClose
   const rows = totalRows(info.totals, inv.vatRate);
   rows.push({ label: "Advance Tk", value: info.paid ? tk(info.paid) : "", tone: "bold" });
   if (info.credited) rows.push({ label: "Returned (CN)", value: `−${tk(info.credited)}`, tone: "green" });
-  rows.push({ label: "Balance Tk", value: tk(info.balance), tone: "bold" });
+  rows.push({ label: "Balance Tk", value: info.paid || info.credited ? tk(info.balance) : "", tone: "bold" });
   const quote = inv.quotationId ? db.quotations.find((q) => q.id === inv.quotationId) : undefined;
   const s = db.settings;
   const share = [

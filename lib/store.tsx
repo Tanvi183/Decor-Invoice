@@ -28,6 +28,13 @@ const KEY = "shop-billing-db-v1";
 /* Derived helpers (pure)                                              */
 /* ------------------------------------------------------------------ */
 
+const OLD_TERMS_TAIL = "\nAll transportation costs must be borne by the customer.";
+/** Old default terms had a third line that the shop's pad does not print. */
+function upgradeTerms<T extends { quoteTerms: string; invoiceTerms: string }>(st: T): T {
+  const fix = (t: string) => (t.endsWith(OLD_TERMS_TAIL) && t.startsWith("Product Charge 50% advance") ? t.slice(0, -OLD_TERMS_TAIL.length) : t);
+  return { ...st, quoteTerms: fix(st.quoteTerms), invoiceTerms: fix(st.invoiceTerms) };
+}
+
 export function docTotals(d: Pick<Quotation, "items" | "discountType" | "discountValue" | "vatRate" | "deliveryCharge">): Totals {
   return calcTotals(d.items, d.discountType, d.discountValue, d.vatRate, d.deliveryCharge);
 }
@@ -181,7 +188,7 @@ function migrate(raw: unknown): DB {
   return {
     ...base,
     ...d,
-    settings: { ...base.settings, ...(d.settings ?? {}), discountCaps: { ...base.settings.discountCaps, ...(d.settings?.discountCaps ?? {}) } },
+    settings: { ...upgradeTerms({ ...base.settings, ...(d.settings ?? {}) }), discountCaps: { ...base.settings.discountCaps, ...(d.settings?.discountCaps ?? {}) } },
     counters: d.counters ?? {},
     activity: d.activity ?? [],
   };

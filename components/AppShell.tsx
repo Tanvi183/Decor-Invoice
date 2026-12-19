@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { CommandPalette } from "./CommandPalette";
-import { confirmDialog, toast } from "./dialogs";
+import { toast } from "./dialogs";
 import { useStore } from "@/lib/store";
 import { cls } from "@/lib/format";
 import { toggleTheme, useTheme } from "@/lib/theme";
@@ -44,7 +44,7 @@ export function ShopLogo({ className = "h-9 w-9", textSize = "text-lg" }: { clas
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { db, me, fy, today, setCurrentUser, clearTransactions, cloud, syncStatus, syncError, signOut } = useStore();
+  const { db, me, fy, setCurrentUser, cloud, syncStatus, syncError, signOut } = useStore();
   const pathname = usePathname();
   const theme = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,10 +109,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className={cls(
             "flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all",
             mobile && "py-2.5",
-            active ? "bg-amber-500 text-slate-950 font-semibold shadow-sm shadow-amber-500/20" : "text-slate-300 hover:text-white hover:bg-slate-800/80",
+            active ? "bg-slate-800 text-white font-semibold" : "text-slate-400 hover:text-white hover:bg-slate-800/60",
           )}
         >
-          <Icon name={n.icon} size={15} className={active ? "text-slate-950" : "text-slate-400"} />
+          <Icon name={n.icon} size={15} className={active ? "text-amber-400" : "text-slate-500"} />
           {n.label}
         </Link>
       );
@@ -121,22 +121,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <title>{`${pageLabel ? pageLabel + " · " : ""}${s.shopName}`}</title>
-      <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 text-white shadow-xl shadow-slate-950/20 print:hidden">
+      <header className="sticky top-0 z-40 bg-slate-900 border-b border-slate-800 text-white print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-3">
               <Link className="flex items-center gap-3 group" href="/">
-                <div className="bg-slate-800/60 p-1 rounded-xl border border-slate-700/60 shadow-sm group-hover:border-amber-500/50 transition-colors">
-                  <div className="group-hover:scale-105 transition-transform">
-                    <ShopLogo />
-                  </div>
-                </div>
+                <ShopLogo />
                 <div className="hidden sm:block">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold tracking-tight text-lg text-white">{s.shopName}</span>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">৳ BDT</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">Invoice &amp; Billing System • FY {fy.label}</p>
+                  <span className="font-semibold text-base text-white">{s.shopName}</span>
+                  <p className="text-[11px] text-slate-500">FY {fy.label}</p>
                 </div>
               </Link>
             </div>
@@ -161,12 +154,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button onClick={() => setPalette(true)} className="md:hidden p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700" aria-label="Search">
                 <Icon name="search" size={15} />
               </button>
-              <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-xs text-slate-300">
-                <Icon name="clock" size={14} className="text-slate-400" />
-                <span>
-                  Today: <strong className="text-white font-mono">{today}</strong>
-                </span>
-              </div>
               <div className="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1">
                 <div
                   title={!cloud ? "Local mode — data is saved in this browser only" : syncStatus === "synced" ? "All changes saved online" : syncStatus === "syncing" ? "Saving…" : syncStatus === "offline" ? "Offline — changes will upload when you reconnect" : `Sync problem: ${syncError}`}
@@ -202,30 +189,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </select>
                 )}
               </div>
-              <button
-                title="Clear all transaction data"
-                onClick={async () => {
-                  if (me.role !== "OWNER") return toast("Only the OWNER can clear transaction data.", "warn");
-                  const ok = await confirmDialog(
-                    `Delete ALL quotations, invoices, payments and credit notes?\n\nCustomers, products and settings are kept.${cloud ? "\nThis affects EVERY device and staff member of this shop." : ""}\nTip: download a backup from Settings first.`,
-                    { title: "Clear all transactions?", confirmLabel: "Delete everything", danger: true },
-                  );
-                  if (ok) {
-                    clearTransactions();
-                    toast("All transactions cleared", "success");
-                  }
-                }}
-                className="p-2 rounded-lg bg-slate-800 text-slate-400 hover:text-red-400 hover:bg-slate-700 transition-colors border border-slate-700"
-              >
-                <Icon name="trash" size={15} />
-              </button>
               <button onClick={() => setMenuOpen((v) => !v)} className="md:hidden p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700" aria-label="Toggle Navigation Menu">
                 <Icon name={menuOpen ? "x" : "menu"} size={18} />
               </button>
             </div>
           </div>
         </div>
-        <nav className="hidden md:block bg-slate-950/70 border-t border-slate-800/80 backdrop-blur-sm">
+        <nav className="hidden md:block border-t border-slate-800">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex space-x-1 overflow-x-auto py-2 scrollbar-none">{navLinks(false)}</div>
           </div>

@@ -5,7 +5,7 @@ import { confirmDialog, promptDialog, toast } from "@/components/dialogs";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useHandoff } from "@/lib/handoff";
-import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, Table, inputCls, usePaged, tdCls } from "@/components/ui";
+import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, Table, inputCls, usePaged, tdCls, RowMenu } from "@/components/ui";
 import { DocumentForm } from "@/components/DocumentForm";
 import { QuotationViewer } from "@/components/viewers";
 import { customerName, docTotals, useStore } from "@/lib/store";
@@ -159,29 +159,37 @@ export default function QuotationsPage() {
                     </div>
                   </td>
                   <td className={tdCls}>
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex items-center gap-1">
                       <IconBtn icon="eye" title="View / Print" onClick={() => setView(x.id)} />
-                      {x.status !== "CONVERTED" && <IconBtn icon="edit" title="Revise" tone="amber" onClick={() => setForm({ kind: x.kind, quote: x })} />}
-                      {x.status === "PENDING_APPROVAL" && canApprove && <IconBtn icon="shield" title="Approve discount" tone="amber" onClick={() => setQuotationStatus(x.id, "DRAFT")} />}
-                      {x.status === "DRAFT" && <IconBtn icon="send" title="Mark Sent" tone="indigo" onClick={() => setQuotationStatus(x.id, "SENT")} />}
-                      {(x.status === "SENT" || x.status === "DRAFT") && <IconBtn icon="check" title="Mark Accepted" tone="emerald" onClick={() => setQuotationStatus(x.id, "ACCEPTED")} />}
-                      {x.status !== "CONVERTED" && x.status !== "REJECTED" && <IconBtn icon="x" title="Mark Rejected / Lost" tone="red" onClick={() => setQuotationStatus(x.id, "REJECTED")} />}
-                      {x.status !== "CONVERTED" && <IconBtn icon="receipt" title="Convert to Invoice" tone="emerald" onClick={() => toInvoice(x)} />}
-                      <IconBtn
-                        icon="copy"
-                        title="Duplicate"
-                        onClick={() => {
-                          const c = duplicateQuotation(x.id);
-                          if (c) setForm({ kind: c.kind, quote: c });
-                        }}
+                      {x.status !== "CONVERTED" && <IconBtn icon="edit" title="Revise" onClick={() => setForm({ kind: x.kind, quote: x })} />}
+                      <RowMenu
+                        items={[
+                          x.status === "PENDING_APPROVAL" && canApprove && { label: "Approve discount", icon: "shield", onClick: () => setQuotationStatus(x.id, "DRAFT") },
+                          x.status === "DRAFT" && { label: "Mark as sent", icon: "send", onClick: () => setQuotationStatus(x.id, "SENT") },
+                          (x.status === "SENT" || x.status === "DRAFT") && { label: "Mark as accepted", icon: "check", onClick: () => setQuotationStatus(x.id, "ACCEPTED") },
+                          x.status !== "CONVERTED" && x.status !== "REJECTED" && { label: "Mark as lost", icon: "x", onClick: () => setQuotationStatus(x.id, "REJECTED") },
+                          x.status !== "CONVERTED" && { label: "Convert to invoice", icon: "receipt", onClick: () => void toInvoice(x) },
+                          {
+                            label: "Duplicate",
+                            icon: "copy",
+                            onClick: () => {
+                              const c = duplicateQuotation(x.id);
+                              if (c) setForm({ kind: c.kind, quote: c });
+                            },
+                          },
+                          x.status !== "CONVERTED" &&
+                            (me.role === "OWNER" || me.role === "MANAGER") && {
+                              label: "Delete",
+                              icon: "trash",
+                              danger: true,
+                              onClick: async () => {
+                                if (!(await confirmDialog("This cannot be undone.", { title: `Delete ${x.number}?`, confirmLabel: "Delete", danger: true }))) return;
+                                deleteQuotation(x.id);
+                                toast(`${x.number} deleted`, "success");
+                              },
+                            },
+                        ]}
                       />
-                      {x.status !== "CONVERTED" && (me.role === "OWNER" || me.role === "MANAGER") && (
-                        <IconBtn icon="trash" title="Delete" tone="red" onClick={async () => {
-                          if (!(await confirmDialog("This cannot be undone.", { title: `Delete ${x.number}?`, confirmLabel: "Delete", danger: true }))) return;
-                          deleteQuotation(x.id);
-                          toast(`${x.number} deleted`, "success");
-                        }} />
-                      )}
                     </div>
                   </td>
                 </tr>

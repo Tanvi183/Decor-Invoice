@@ -23,9 +23,9 @@ export const DEFAULT_SETTINGS: Settings = {
   invoiceDueDays: 7,
   defaultVatRate: 0,
   quoteTerms:
-    "Product Charge 50% advance before delivery & product charge 50% paid after received delivery.\nTechnician charge paid after work finished.\nAll transportation costs must be borne by the customer.",
+    "Product Charge 50% advance before delivery & product charge 50% paid after received delivery.\nTechnician charge paid after work finished.",
   invoiceTerms:
-    "Product Charge 50% advance before delivery & product charge 50% paid after received delivery.\nTechnician charge paid after work finished.\nAll transportation costs must be borne by the customer.",
+    "Product Charge 50% advance before delivery & product charge 50% paid after received delivery.\nTechnician charge paid after work finished.",
   showStamp: true,
   showAmountInWords: false,
   blankRows: 3,
