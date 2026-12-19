@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { DocViewer, type SheetRow } from "./DocSheet";
-import { creditNoteTotal, docTotals, invoiceInfo, useStore } from "@/lib/store";
+import { creditNoteTotal, docTotals, invoiceInfo, quoteAdvance, useStore } from "@/lib/store";
 import type { CreditNote, Invoice, LineItem, Payment, Quotation } from "@/lib/types";
 import { amountInWords, prettyDate, round2, tk } from "@/lib/format";
 
@@ -43,10 +43,10 @@ export function QuotationViewer({ q, onClose, actions }: { q: Quotation; onClose
   const { db } = useStore();
   const cust = db.customers.find((c) => c.id === q.customerId);
   const t = docTotals(q);
-  const adv = round2((t.grandTotal * (q.advancePercent || 0)) / 100);
+  const adv = quoteAdvance(q, t.grandTotal);
   const rows = totalRows(t, q.vatRate);
-  rows.push({ label: "Advance Tk", value: q.advancePercent ? tk(adv) : "", tone: "bold" });
-  rows.push({ label: "Balance Tk", value: q.advancePercent ? tk(t.grandTotal - adv) : "", tone: "bold" });
+  rows.push({ label: "Advance Tk", value: adv ? tk(adv) : "", tone: "bold" });
+  rows.push({ label: "Balance Tk", value: adv ? tk(t.grandTotal - adv) : "", tone: "bold" });
   const title = q.kind === "PROFORMA" ? "Proforma Invoice" : "Quotation";
   const s = db.settings;
   const share = [
@@ -54,7 +54,7 @@ export function QuotationViewer({ q, onClose, actions }: { q: Quotation; onClose
     `Client: ${cust?.name ?? "Walk-in Customer"}`,
     q.subject ? `Subject: ${q.subject}` : "",
     `Total: ৳ ${t.grandTotal.toLocaleString("en-US")}`,
-    q.advancePercent ? `Advance required (${q.advancePercent}%): ৳ ${adv.toLocaleString("en-US")}` : "",
+    adv ? `Advance: ৳ ${adv.toLocaleString("en-US")}` : "",
     `Date: ${prettyDate(q.date)} • Valid until: ${prettyDate(q.validUntil)}`,
     "",
     bankLine(s),

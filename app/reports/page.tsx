@@ -124,14 +124,13 @@ export default function ReportsPage() {
               <StatCard label="Returns (Credit Notes)" icon="undo" tone="red" value={money(returns)} />
               <StatCard label="Total Tax Invoices" icon="layers" tone="emerald" value={String(invoices.length)} />
             </div>
-            <ExportBtn onClick={() => exportCsv("sales-register", ["Invoice #", "Date", "Customer", "Billing", "Taxable", "VAT", "Grand Total"], salesRows.map((r) => [r.i.number, r.i.date, customerName(db, r.i.customerId), r.i.billingModel, r.t.taxable, r.t.vat, r.t.grandTotal]))} />
-            <Table head={["Invoice #", "Date", "Customer", "Category / Billing", "Taxable Amount", "Output VAT", "Grand Total (৳)"]}>
+            <ExportBtn onClick={() => exportCsv("sales-register", ["Invoice #", "Date", "Customer", "Taxable", "VAT", "Grand Total"], salesRows.map((r) => [r.i.number, r.i.date, customerName(db, r.i.customerId), r.t.taxable, r.t.vat, r.t.grandTotal]))} />
+            <Table head={["Invoice #", "Date", "Customer", "Taxable Amount", "Output VAT", "Grand Total (৳)"]}>
               {salesRows.map(({ i, t }) => (
                 <tr key={i.id}>
                   <td className={cls(tdCls, "font-mono text-xs text-emerald-300")}>{i.number}</td>
                   <td className={cls(tdCls, "font-mono text-xs text-slate-400")}>{prettyDate(i.date)}</td>
                   <td className={cls(tdCls, "text-xs text-slate-200")}>{customerName(db, i.customerId)}</td>
-                  <td className={cls(tdCls, "text-[11px] text-slate-400")}>{(db.customers.find((c) => c.id === i.customerId)?.category ?? "RETAIL") + " / " + i.billingModel.replace("_", " ")}</td>
                   <td className={cls(tdCls, "font-mono text-xs")}>{money(t.taxable)}</td>
                   <td className={cls(tdCls, "font-mono text-xs")}>{money(t.vat)}</td>
                   <td className={cls(tdCls, "font-mono font-bold text-white")}>{money(t.grandTotal)}</td>

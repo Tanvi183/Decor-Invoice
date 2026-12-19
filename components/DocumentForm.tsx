@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { confirmDialog, toast } from "./dialogs";
 import { Btn, Field, Modal, PageFrame, inputCls } from "./ui";
 import { Icon } from "./Icon";
-import { useStore } from "@/lib/store";
+import { docTotals, quoteAdvance, useStore } from "@/lib/store";
 import { addDays, calcTotals, cls, discountPercent, money, uid } from "@/lib/format";
 import type { BillingModel, DiscountType, Invoice, LineItem, Quotation, QuoteKind } from "@/lib/types";
 
@@ -61,11 +61,18 @@ export function DocumentForm({
   const validUntil = quote?.validUntil ?? addDays(date, s.quoteValidityDays);
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? addDays(today, s.invoiceDueDays));
   const [items, setItems] = useState<LineItem[]>(existing?.items ? structuredClone(existing.items) : (seedItems ?? []));
-  const [discountType, setDiscountType] = useState<DiscountType>(existing?.discountType ?? "PERCENT");
-  const [discountValue, setDiscountValue] = useState(existing?.discountValue ?? 0);
-  const [vatRate, setVatRate] = useState(existing?.vatRate ?? s.defaultVatRate);
+  // Discount is always a direct taka amount; an older %-discount is converted to the same taka value.
+  const discountType: DiscountType = "AMOUNT";
+  const [discountValue, setDiscountValue] = useState(() =>
+    existing && existing.discountType === "PERCENT" && existing.discountValue
+      ? calcTotals(existing.items, "PERCENT", existing.discountValue, existing.vatRate, existing.deliveryCharge).docDiscount
+      : (existing?.discountValue ?? 0),
+  );
+  // VAT is not entered on the form: new documents have none; older documents keep the VAT they were saved with.
+  const vatRate = existing?.vatRate ?? 0;
   const [deliveryCharge, setDeliveryCharge] = useState(existing?.deliveryCharge ?? 0);
-  const [advancePercent, setAdvancePercent] = useState(quote?.advancePercent ?? (initialKind === "PROFORMA" ? 50 : 0));
+  // Advance is typed as a taka amount; an older %-advance is shown as the same taka value.
+  const [advanceAmount, setAdvanceAmount] = useState(() => (quote ? quoteAdvance(quote, docTotals(quote).grandTotal) : 0));
   const [billingModel, setBillingModel] = useState<BillingModel>(
     existing?.billingModel ?? (initialKind === "PROFORMA" ? "ADVANCE_BALANCE" : "CASH_MEMO"),
   );
@@ -130,11 +137,6 @@ export function DocumentForm({
     touch();
     const p = db.products.find((x) => x.id === pid);
     if (!p) return;
-    // The product's VAT % is honoured: the document's single VAT rate is raised to match (still editable).
-    if (p.vatRate > vatRate) {
-      setVatRate(p.vatRate);
-      toast(`VAT set to ${p.vatRate}% because of "${p.name}"`, "info");
-    }
     const price = useDealer && p.dealerPrice > 0 ? p.dealerPrice : p.price;
     setItems((l) => [...l, { id: uid("l"), productId: p.id, description: p.name, quantity: 1, unit: p.unit, unitPrice: price, lineDiscount: 0 }]);
     setProductQuery("");
@@ -163,11 +165,12 @@ export function DocumentForm({
     const clean = items.filter((i) => i.description.trim());
     if (!clean.some((i) => i.quantity > 0)) return setError("Add at least one line item with a description and quantity.");
     setError("");
+    if (mode === "QUOTE" && advanceAmount > totals.grandTotal) return setError(`Advance (${money(advanceAmount)}) cannot be more than the Grand Total (${money(totals.grandTotal)}).`);
     const customerId = resolveCustomer();
     if (!customerId) return;
     const common = { customerId, subject, date, items: clean, discountType, discountValue, vatRate, deliveryCharge, notes };
     if (mode === "QUOTE") {
-      const q = saveQuotation({ ...(quote ? { id: quote.id } : {}), ...common, kind, validUntil, advancePercent, billingModel });
+      const q = saveQuotation({ ...(quote ? { id: quote.id } : {}), ...common, kind, validUntil, advanceAmount, advancePercent: totals.grandTotal > 0 ? Math.round((advanceAmount / totals.grandTotal) * 10000) / 100 : 0, billingModel });
       if (q.status === "PENDING_APPROVAL") toast(`Discount ${discPct.toFixed(1)}% is above your limit (${cap}%). Saved as PENDING APPROVAL — an Owner/Manager must approve it before sending.`, "warn");
       else toast(`${q.number} saved`, "success");
       onSaved(preview ? q.id : "");
@@ -232,7 +235,6 @@ export function DocumentForm({
                       key={k}
                       onClick={() => {
                         setKind(k);
-                        setAdvancePercent(k === "PROFORMA" ? 50 : 0);
                         setBillingModel(k === "PROFORMA" ? "ADVANCE_BALANCE" : "CASH_MEMO");
                       }}
                       className={cls(
@@ -409,45 +411,18 @@ export function DocumentForm({
           {/* Right: pricing summary */}
           <div className={cls("space-y-4 lg:sticky self-start min-w-0", asPage ? "lg:top-32" : "lg:top-0")}>
             <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Document-Level Special Discount</span>
-              <div className="flex gap-2">
-                <select className={cls(inputCls, "w-36")} value={discountType} onChange={(e) => setDiscountType(e.target.value as DiscountType)}>
-                  <option value="PERCENT">Percentage (%)</option>
-                  <option value="AMOUNT">Fixed Taka (৳)</option>
-                </select>
-                <input type="number" min={0} step="any" className={cls(inputCls, "font-mono")} value={discountValue} onChange={(e) => setDiscountValue(Number(e.target.value))} placeholder="Discount value..." />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="VAT Rate">
-                  <select className={inputCls} value={vatRate} onChange={(e) => setVatRate(Number(e.target.value))}>
-                    <option value={0}>0% (Ex)</option>
-                    <option value={5}>5%</option>
-                    <option value={7.5}>7.5%</option>
-                    <option value={10}>10%</option>
-                    <option value={15}>15%</option>
-                  </select>
-                </Field>
-                <Field label="Delivery (৳)">
-                  <input type="number" min={0} className={cls(inputCls, "font-mono")} value={deliveryCharge} onChange={(e) => setDeliveryCharge(Number(e.target.value))} />
-                </Field>
-              </div>
+              <Field label="Discount (৳)">
+                <input type="number" min={0} step="any" className={cls(inputCls, "font-mono")} value={discountValue} onChange={(e) => setDiscountValue(Number(e.target.value))} placeholder="0" />
+              </Field>
+              <Field label="Delivery (৳)">
+                <input type="number" min={0} className={cls(inputCls, "font-mono")} value={deliveryCharge} onChange={(e) => setDeliveryCharge(Number(e.target.value))} />
+              </Field>
             </div>
 
             <div className={cls("bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3", mode !== "QUOTE" && "hidden")}>
               {mode === "QUOTE" && (
-                <Field label="Advance Payment Requirement">
-                  <div className="flex flex-wrap gap-1.5">
-                    {[0, 30, 40, 50, 100].map((v) => (
-                      <button
-                        type="button"
-                        key={v}
-                        onClick={() => setAdvancePercent(v)}
-                        className={cls("px-2.5 py-1 rounded-lg text-[11px] font-bold border", advancePercent === v ? "bg-amber-500 text-slate-950 border-amber-500" : "bg-slate-800 text-slate-300 border-slate-700 hover:text-white")}
-                      >
-                        {v === 0 ? "0% (No Advance)" : `${v}%`}
-                      </button>
-                    ))}
-                  </div>
+                <Field label="Advance (৳)" hint="Amount the customer pays in advance — leave 0 if none">
+                  <input type="number" min={0} step="any" className={cls(inputCls, "font-mono")} value={advanceAmount} onChange={(e) => setAdvanceAmount(Math.max(0, Number(e.target.value)))} placeholder="0" />
                 </Field>
               )}
             </div>
@@ -455,14 +430,19 @@ export function DocumentForm({
             <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-1.5 text-sm">
               <Row label="Gross Subtotal" value={money(totals.subtotal)} />
               {totals.lineDiscounts > 0 && <Row label="Line Discounts" value={`− ${money(totals.lineDiscounts)}`} tone="text-emerald-400" />}
-              {totals.docDiscount > 0 && <Row label={`Special Discount${discountType === "PERCENT" ? ` (${discountValue}%)` : ""}`} value={`− ${money(totals.docDiscount)}`} tone="text-emerald-400" />}
+              {totals.docDiscount > 0 && <Row label="Discount" value={`− ${money(totals.docDiscount)}`} tone="text-emerald-400" />}
               {totals.vat > 0 && <Row label={`Output VAT (${vatRate}%)`} value={money(totals.vat)} />}
               {totals.delivery > 0 && <Row label="Delivery / Transport" value={money(totals.delivery)} />}
               <div className="border-t border-slate-800 pt-2 mt-2 flex justify-between items-baseline">
                 <span className="text-xs font-bold text-slate-300">Grand Total:</span>
                 <span className="text-xl font-black font-mono text-amber-400">{money(totals.grandTotal)}</span>
               </div>
-              {mode === "QUOTE" && advancePercent > 0 && <Row label={`Advance (${advancePercent}%)`} value={money((totals.grandTotal * advancePercent) / 100)} tone="text-indigo-300" />}
+              {mode === "QUOTE" && advanceAmount > 0 && (
+                <>
+                  <Row label="Advance" value={money(advanceAmount)} tone="text-indigo-300" />
+                  <Row label="Balance" value={money(Math.max(0, totals.grandTotal - advanceAmount))} />
+                </>
+              )}
               {totals.discountTotal > 0 && (
                 <p className="text-[11px] text-slate-500 pt-1">
                   Total Discount ({discPct.toFixed(1)}%) • your limit: {cap}%

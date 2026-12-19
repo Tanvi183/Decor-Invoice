@@ -35,6 +35,12 @@ function upgradeTerms<T extends { quoteTerms: string; invoiceTerms: string }>(st
   return { ...st, quoteTerms: fix(st.quoteTerms), invoiceTerms: fix(st.invoiceTerms) };
 }
 
+/** Advance (taka) a quotation / proforma asks for: the typed amount, or the older percentage. */
+export function quoteAdvance(q: Pick<Quotation, "advanceAmount" | "advancePercent">, grandTotal: number): number {
+  if (q.advanceAmount != null) return Math.min(Math.max(0, q.advanceAmount), grandTotal);
+  return Math.round(((grandTotal * (q.advancePercent || 0)) / 100) * 100) / 100;
+}
+
 export function docTotals(d: Pick<Quotation, "items" | "discountType" | "discountValue" | "vatRate" | "deliveryCharge">): Totals {
   return calcTotals(d.items, d.discountType, d.discountValue, d.vatRate, d.deliveryCharge);
 }
@@ -139,7 +145,7 @@ interface StoreApi {
   saveQuotation: (q: Partial<Quotation> & Pick<Quotation, "kind" | "customerId" | "items">) => Quotation;
   setQuotationStatus: (id: string, status: QuoteStatus) => void;
   duplicateQuotation: (id: string) => Quotation | null;
-  promoteToProforma: (id: string, advancePercent: number) => Quotation | null;
+  promoteToProforma: (id: string, advanceAmount: number) => Quotation | null;
   convertToInvoice: (quotationId: string) => Invoice | null;
   deleteQuotation: (id: string) => void;
   saveInvoice: (i: Partial<Invoice> & Pick<Invoice, "customerId" | "items">) => Invoice;
@@ -496,10 +502,13 @@ export function StoreProvider({ children, cloud = null }: { children: React.Reac
           return copy;
         }, "Duplicated a quotation"),
 
-      promoteToProforma: (id, advancePercent) =>
+      promoteToProforma: (id, advanceAmount) =>
         mutate((d) => {
           const src = d.quotations.find((x) => x.id === id);
           if (!src) return null;
+          const total = docTotals(src).grandTotal;
+          const amount = Math.min(Math.max(0, advanceAmount), total);
+          const advancePercent = total > 0 ? Math.round((amount / total) * 10000) / 100 : 0;
           const pi: Quotation = {
             ...structuredClone(src),
             id: uid("q"),
@@ -509,6 +518,7 @@ export function StoreProvider({ children, cloud = null }: { children: React.Reac
             validUntil: addDays(today, d.settings.quoteValidityDays),
             status: "SENT",
             advancePercent,
+            advanceAmount: amount,
             billingModel: "ADVANCE_BALANCE",
             revision: 0,
             notes: src.notes ? src.notes : `Ref Quote: ${src.number}`,

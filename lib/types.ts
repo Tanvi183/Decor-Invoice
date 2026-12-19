@@ -135,6 +135,8 @@ export interface Quotation extends DocBase {
   validUntil: string;
   status: QuoteStatus;
   advancePercent: number;
+  /** Advance asked, in taka. When set it is used instead of advancePercent. */
+  advanceAmount?: number;
   billingModel: BillingModel;
   revision: number;
   invoiceId?: string;

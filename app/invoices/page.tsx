@@ -4,21 +4,20 @@
 import { confirmDialog, toast } from "@/components/dialogs";
 import { useState } from "react";
 import { useHandoff } from "@/lib/handoff";
-import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, StatCard, Table, inputCls, tdCls, usePaged } from "@/components/ui";
-import { DocumentForm, BILLING_LABEL } from "@/components/DocumentForm";
+import { Badge, Btn, EmptyState, FilterPills, IconBtn, PageHeader, SearchBox, StatCard, Table, tdCls, usePaged } from "@/components/ui";
+import { DocumentForm } from "@/components/DocumentForm";
 import { InvoiceViewer } from "@/components/viewers";
 import { PaymentForm } from "@/components/PaymentForm";
 import { CreditNoteForm } from "@/components/CreditNoteForm";
 import { customerName, invoiceInfo, useStore, type InvoiceStatus } from "@/lib/store";
 import { cls, money, prettyDate } from "@/lib/format";
-import type { BillingModel, Invoice } from "@/lib/types";
+import type { Invoice } from "@/lib/types";
 
 type Filter = "ALL" | InvoiceStatus;
 
 export default function InvoicesPage() {
   const { db, me, today, voidInvoice } = useStore();
   const [filter, setFilter] = useState<Filter>("ALL");
-  const [billing, setBilling] = useState<"ALL" | BillingModel>("ALL");
   const [q, setQ] = useState("");
   const [form, setForm] = useState<{ invoice?: Invoice } | null>(null);
   const [view, setView] = useState<string | null>(null);
@@ -28,7 +27,6 @@ export default function InvoicesPage() {
   const rows = db.invoices.map((inv) => ({ inv, info: invoiceInfo(db, inv, today) }));
   const list = rows.filter(({ inv, info }) => {
     if (filter !== "ALL" && info.status !== filter) return false;
-    if (billing !== "ALL" && inv.billingModel !== billing) return false;
     if (q && !`${inv.number} ${customerName(db, inv.customerId)} ${inv.subject}`.toLowerCase().includes(q.toLowerCase())) return false;
     return true;
   });
@@ -71,14 +69,6 @@ export default function InvoicesPage() {
         <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
           <FilterPills<Filter> value={filter} onChange={setFilter} options={(["ALL", "UNPAID", "PARTIAL", "PAID", "OVERDUE", "VOID"] as Filter[]).map((s) => ({ value: s, label: s, count: count(s) }))} />
           <div className="flex gap-2 lg:w-[440px]">
-            <select className={cls(inputCls, "w-44")} value={billing} onChange={(e) => setBilling(e.target.value as "ALL" | BillingModel)}>
-              <option value="ALL">All Billing Models</option>
-              {Object.keys(BILLING_LABEL).map((b) => (
-                <option key={b} value={b}>
-                  {b.replace("_", " ")}
-                </option>
-              ))}
-            </select>
             <SearchBox value={q} onChange={setQ} placeholder="Search invoices..." />
           </div>
         </div>
@@ -93,7 +83,6 @@ export default function InvoicesPage() {
                   <button onClick={() => setView(inv.id)} className="font-mono text-xs font-bold text-emerald-300 hover:underline">
                     {inv.number}
                   </button>
-                  <div className="text-[10px] text-slate-500 mt-0.5">{inv.billingModel.replace("_", " ")}</div>
                 </td>
                 <td className={cls(tdCls, "text-xs")}>
                   <div className="text-slate-200 font-semibold">{customerName(db, inv.customerId)}</div>

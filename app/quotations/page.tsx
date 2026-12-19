@@ -59,9 +59,9 @@ export default function QuotationsPage() {
     }
   };
   const toPI = async (x: Quotation) => {
-    const v = await promptDialog({ title: "Promote to Proforma Invoice", label: "Advance percent to request", defaultValue: "50", confirmLabel: "Promote" });
+    const v = await promptDialog({ title: "Promote to Proforma Invoice", label: "Advance amount (৳) — leave 0 if none", defaultValue: "0", confirmLabel: "Promote" });
     if (v === null) return;
-    const pi = promoteToProforma(x.id, Math.max(0, Math.min(100, Number(v) || 0)));
+    const pi = promoteToProforma(x.id, Math.max(0, Number(v.replace(/[^\d.]/g, "")) || 0));
     if (pi) {
       toast(`Promoted to Proforma Invoice ${pi.number}`, "success");
       setView(pi.id);
