@@ -49,10 +49,12 @@ export function Sheet(p: SheetProps) {
   const blank = Math.max(0, (s.tableRows || 11) - items.length);
   const showTitle = s.showDocTitle || !!p.body;
   const brand = s.shortName || s.shopName;
+  // Fully paid invoices get a clear red rubber stamp beside the totals instead of the faint watermark.
+  const paidStamp = p.watermark === "PAID" && !!p.items && p.summary.length > 0;
 
   return (
     <div className="relative px-10 py-10 sm:px-12 font-doc theme-paper text-slate-900 bg-white print:p-0 print:py-0">
-      {p.watermark && (
+      {p.watermark && !paidStamp && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
           <span className="text-[90px] font-black text-red-600/10 rotate-[-25deg] tracking-widest">{p.watermark}</span>
         </div>
@@ -159,10 +161,16 @@ export function Sheet(p: SheetProps) {
                 <td className={CELL} />
               </tr>
             ))}
-            {p.summary.map((r) => (
+            {p.summary.map((r, i) => (
               <tr key={r.label} className="h-[33px]">
                 <td className={CELL} />
-                <td className={CELL} />
+                <td className={cls(CELL, i === 0 && paidStamp && "relative")}>
+                  {i === 0 && paidStamp && (
+                    <div className="absolute left-1/2 top-2 z-10 -translate-x-1/2 rotate-[-10deg] rounded-lg border-[5px] border-double border-red-600 px-6 py-1 text-center text-red-600 opacity-90">
+                      <span className="block text-[40px] font-black leading-none tracking-[0.2em] pl-[0.2em]">PAID</span>
+                    </div>
+                  )}
+                </td>
                 <td className={cls(CELL, "px-2 whitespace-nowrap", r.tone === "green" ? "text-emerald-700" : r.tone === "red" ? "text-red-700 font-semibold" : "")}>{r.label}</td>
                 <td className={CELL} />
                 <td className={cls(CELL, "px-2 text-center whitespace-nowrap", r.tone === "green" ? "text-emerald-700" : r.tone === "red" ? "text-red-700 font-semibold" : "")}>{r.value}</td>

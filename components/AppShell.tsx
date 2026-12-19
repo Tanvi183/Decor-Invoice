@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <>
       <title>{`${pageLabel ? pageLabel + " · " : ""}${s.shopName}`}</title>
       <header className="sticky top-0 z-40 bg-slate-900 border-b border-slate-800 text-white print:hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-3">
               <Link className="flex items-center gap-3 group" href="/">
@@ -196,7 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <nav className="hidden md:block border-t border-slate-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex space-x-1 overflow-x-auto py-2 scrollbar-none">{navLinks(false)}</div>
           </div>
         </nav>
@@ -210,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:max-w-none">{children}</main>
+      <main className="flex-1 max-w-[1760px] w-full mx-auto p-4 sm:p-6 lg:p-8 print:p-0 print:max-w-none">{children}</main>
       <footer className="print:hidden border-t border-slate-800/60 py-5 text-center text-[11px] text-slate-500">
         {s.shopName} • Quotation, Invoice &amp; Billing System •{" "}
         {cloud ? `Signed in as ${cloud.member.email} • data is saved online` : "Local mode: data is saved in this browser only. Back it up from Settings."}
