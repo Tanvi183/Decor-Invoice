@@ -4,7 +4,7 @@
 import { toast } from "@/components/dialogs";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Customer, LineItem, Settings } from "@/lib/types";
 import { amountInWords, prettyDate, cls } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -280,6 +280,34 @@ function fitPrintToOnePage() {
   if (height > maxH) sheet.style.zoom = String(Math.floor((maxH / height) * 1000) / 1000);
 }
 
+/** Builds a one-page A4 PDF of the sheet and downloads it as "<number>.pdf". */
+async function downloadPdf(fileName: string) {
+  const root = document.querySelector<HTMLElement>(".print-root");
+  const sheet = root?.firstElementChild as HTMLElement | null;
+  if (!root || !sheet) return;
+  const [{ toJpeg }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
+  // Lay the print copy out off-screen at A4 width (794px = 210mm @ 96dpi) with page-like margins.
+  const prev = root.getAttribute("style") ?? "";
+  root.setAttribute("style", "display:block;position:fixed;left:-10000px;top:0;width:794px;background:#fff");
+  sheet.style.zoom = "";
+  sheet.style.padding = "30px 38px";
+  try {
+    await document.fonts.ready;
+    const img = await toJpeg(sheet, { pixelRatio: 2.5, quality: 0.92, backgroundColor: "#ffffff", cacheBust: true });
+    const w = sheet.offsetWidth;
+    const h = sheet.offsetHeight;
+    const pdf = new jsPDF({ unit: "mm", format: "a4" });
+    // Fit to one page: full width, or shrink when the document is taller than A4.
+    const scale = Math.min(210 / w, 297 / h);
+    const pw = w * scale;
+    pdf.addImage(img, "JPEG", (210 - pw) / 2, 0, pw, h * scale);
+    pdf.save(`${fileName || "document"}.pdf`);
+  } finally {
+    sheet.style.padding = "";
+    root.setAttribute("style", prev);
+  }
+}
+
 /** Full-screen document viewer: dark toolbar + white sheet; prints only the sheet. */
 export function DocViewer({
   open,
@@ -296,6 +324,7 @@ export function DocViewer({
   phone?: string;
   actions?: ReactNode;
 }) {
+  const [pdfBusy, setPdfBusy] = useState(false);
   useEffect(() => {
     if (!open) return;
     const prevTitle = document.title;
@@ -346,11 +375,22 @@ export function DocViewer({
                 <Icon name="copy" size={14} /> Copy
               </button>
               <button
-                onClick={() => window.print()}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold hover:bg-slate-700 transition-colors border border-slate-700 shadow-sm"
-                title="Choose 'Save as PDF' in the print dialog"
+                onClick={async () => {
+                  if (pdfBusy) return;
+                  setPdfBusy(true);
+                  try {
+                    await downloadPdf(sheet.number);
+                  } catch {
+                    toast("Could not create the PDF — use Print → Save as PDF instead.", "warn");
+                  } finally {
+                    setPdfBusy(false);
+                  }
+                }}
+                disabled={pdfBusy}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold hover:bg-slate-700 transition-colors border border-slate-700 shadow-sm disabled:opacity-60"
+                title="Download as PDF file"
               >
-                <Icon name="download" size={15} /> PDF
+                <Icon name="download" size={15} /> {pdfBusy ? "Saving…" : "PDF"}
               </button>
               <button onClick={() => window.print()} className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400 transition-colors shadow-sm" title="Print to printer">
                 <Icon name="printer" size={15} /> Print
