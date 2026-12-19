@@ -34,8 +34,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const all = useMemo<Cmd[]>(() => {
     const actions: Cmd[] = [
-      { id: "a-qt", group: "Actions", label: "New Estimate (QT)", kw: "quotation quote create add", icon: "plus", run: () => go("/quotations", { page: "quotations", open: "QT" }) },
-      { id: "a-pi", group: "Actions", label: "New Proforma (PI)", kw: "proforma invoice quotation create add advance", icon: "file-text", run: () => go("/quotations", { page: "quotations", open: "PI" }) },
+      { id: "a-qt", group: "Actions", label: "New Estimate (QT)", kw: "quotation quote create add", icon: "plus", run: () => go("/quotations/new") },
+      { id: "a-pi", group: "Actions", label: "New Proforma (PI)", kw: "proforma invoice quotation create add advance", icon: "file-text", run: () => go("/quotations/new?kind=PROFORMA") },
       { id: "a-inv", group: "Actions", label: "New Invoice / Cash Memo", kw: "bill create add inv", icon: "receipt", run: () => go("/invoices", { page: "invoices", open: "INV" }) },
       { id: "a-pay", group: "Actions", label: "Record Payment", kw: "receipt new add collect money", icon: "card", run: () => go("/payments", { page: "payments", open: "PAY" }) },
       { id: "a-cust", group: "Actions", label: "Add New Customer", kw: "client create new", icon: "users", run: () => go("/customers", { page: "customers", open: "CUST" }) },

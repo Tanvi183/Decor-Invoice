@@ -35,7 +35,7 @@ export default function EstimatorPage() {
   const create = () => {
     if (!basket.length) return;
     setDraftSeed({ items: basket, subject });
-    router.push("/quotations");
+    router.push("/quotations/new");
   };
 
   return (

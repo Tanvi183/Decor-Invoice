@@ -413,3 +413,62 @@ export function RowMenu({ items, label = "More actions" }: { items: (MenuItem | 
     </>
   );
 }
+
+/* ---------- Full-page version of a form (same props as Modal) ---------- */
+export function PageFrame({
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  error,
+  onSubmit,
+}: {
+  open?: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  icon?: string;
+  width?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  error?: string;
+  onSubmit?: () => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start gap-3">
+        <button type="button" onClick={onClose} className="mt-0.5 p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" aria-label="Back">
+          <Icon name="arrow-left" size={18} />
+        </button>
+        <div>
+          <h1 className="text-2xl font-bold text-white tracking-tight">{title}</h1>
+          {subtitle && <p className="text-sm text-slate-400 mt-1">{subtitle}</p>}
+        </div>
+      </div>
+      <div
+        className="bg-slate-900 border border-slate-800 rounded-xl p-4 sm:p-6 space-y-5"
+        onKeyDown={(e) => {
+          const t = e.target as HTMLInputElement;
+          if (onSubmit && e.key === "Enter" && !e.shiftKey && t.tagName === "INPUT" && t.type !== "checkbox" && t.type !== "button") {
+            e.preventDefault();
+            onSubmit();
+          }
+        }}
+      >
+        {children}
+      </div>
+      {(footer || error) && (
+        <div className="sticky bottom-0 z-30 -mx-4 sm:mx-0 bg-slate-900 border-t sm:border border-slate-800 sm:rounded-xl px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.35)]">
+          {error && (
+            <div role="alert" className="mb-2 text-red-300 text-xs flex items-start gap-2">
+              <Icon name="alert" size={14} className="shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2.5">{footer}</div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -5,18 +5,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Btn, EmptyState, Panel, PageHeader, StatCard } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { DocumentForm } from "@/components/DocumentForm";
 import { PaymentForm } from "@/components/PaymentForm";
 import { CreditNoteForm } from "@/components/CreditNoteForm";
 import { InvoiceViewer, QuotationViewer } from "@/components/viewers";
 import { customerName, docTotals, invoiceInfo, useStore } from "@/lib/store";
 import { daysBetween, money, prettyDate } from "@/lib/format";
-import type { QuoteKind } from "@/lib/types";
 
 export default function Dashboard() {
   const { db, me, fy, today } = useStore();
   const router = useRouter();
-  const [form, setForm] = useState<QuoteKind | null>(null);
   const [pay, setPay] = useState(false);
   const [cn, setCn] = useState(false);
   const [viewQ, setViewQ] = useState<string | null>(null);
@@ -68,10 +65,10 @@ export default function Dashboard() {
       )}
 
       <PageHeader title="Dashboard" subtitle={`Hello, ${me.name} · Fiscal year ${fy.label}`}>
-        <Btn variant="amber" icon="plus" onClick={() => setForm("QUOTATION")}>
+        <Btn variant="amber" icon="plus" onClick={() => router.push("/quotations/new")}>
           New Quotation
         </Btn>
-        <Btn icon="file-text" onClick={() => setForm("PROFORMA")}>
+        <Btn icon="file-text" onClick={() => router.push("/quotations/new?kind=PROFORMA")}>
           New Proforma
         </Btn>
         <Btn icon="card" onClick={() => setPay(true)}>
@@ -183,7 +180,6 @@ export default function Dashboard() {
         </Panel>
       )}
 
-      {form && <DocumentForm mode="QUOTE" kind={form} onClose={() => setForm(null)} onSaved={(id) => id && setViewQ(id)} />}
       {pay && <PaymentForm onClose={() => setPay(false)} />}
       {cn && <CreditNoteForm onClose={() => setCn(false)} />}
       {viewingQ && <QuotationViewer q={viewingQ} onClose={() => setViewQ(null)} />}

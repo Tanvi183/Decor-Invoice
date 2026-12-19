@@ -12,6 +12,7 @@ const P: Record<string, ReactNode> = {
   chart: (<><line x1="12" x2="12" y1="20" y2="10" /><line x1="18" x2="18" y1="20" y2="4" /><line x1="6" x2="6" y1="20" y2="16" /></>),
   clock: (<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>),
   alert: (<><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><line x1="12" x2="12" y1="9" y2="13" /><line x1="12" x2="12.01" y1="17" y2="17" /></>),
+  "arrow-left": (<><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></>),
   "arrow-right": (<><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>),
   x: (<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>),
   printer: (<><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect width="12" height="8" x="6" y="14" /></>),

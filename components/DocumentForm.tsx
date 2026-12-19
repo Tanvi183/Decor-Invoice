@@ -1,11 +1,9 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Combobox } from "./Combobox";
 import { confirmDialog, toast } from "./dialogs";
-import { Btn, Field, Modal, inputCls } from "./ui";
+import { Btn, Field, Modal, PageFrame, inputCls } from "./ui";
 import { Icon } from "./Icon";
-import { CustomerForm } from "./CustomerForm";
 import { useStore } from "@/lib/store";
 import { addDays, calcTotals, cls, discountPercent, money, uid } from "@/lib/format";
 import type { BillingModel, DiscountType, Invoice, LineItem, Quotation, QuoteKind } from "@/lib/types";
@@ -31,6 +29,7 @@ export function DocumentForm({
   seedSubject,
   onClose,
   onSaved,
+  asPage = false,
 }: {
   mode: Mode;
   kind?: QuoteKind;
@@ -40,13 +39,21 @@ export function DocumentForm({
   seedSubject?: string;
   onClose: () => void;
   onSaved: (id: string) => void;
+  /** Render as a full page instead of a popup */
+  asPage?: boolean;
 }) {
-  const { db, me, today, saveQuotation, saveInvoice, needsApproval } = useStore();
+  const Frame = asPage ? PageFrame : Modal;
+  const { db, me, today, saveQuotation, saveInvoice, saveCustomer, needsApproval } = useStore();
   const s = db.settings;
   const existing = quote ?? invoice;
 
   const [kind, setKind] = useState<QuoteKind>(quote?.kind ?? initialKind);
-  const [customerId, setCustomerId] = useState(existing?.customerId ?? "c-walkin");
+  // Customer details are typed straight into the form (no picker / popup)
+  const initialCust = existing && existing.customerId !== "c-walkin" ? db.customers.find((c) => c.id === existing.customerId) : undefined;
+  const [custName, setCustName] = useState(initialCust?.name ?? "");
+  const [custPhone, setCustPhone] = useState(initialCust?.phone ?? "");
+  const [custAddress, setCustAddress] = useState(initialCust?.address ?? "");
+  const [suggestFor, setSuggestFor] = useState<"name" | "phone" | null>(null);
   const [subject, setSubject] = useState(existing?.subject ?? seedSubject ?? "");
   const [date, setDate] = useState(existing?.date ?? today);
   const [validUntil, setValidUntil] = useState(quote?.validUntil ?? addDays(today, s.quoteValidityDays));
@@ -61,7 +68,6 @@ export function DocumentForm({
     existing?.billingModel ?? (initialKind === "PROFORMA" ? "ADVANCE_BALANCE" : "CASH_MEMO"),
   );
   const [notes, setNotes] = useState(existing?.notes ?? (mode === "INVOICE" ? s.invoiceTerms : s.quoteTerms));
-  const [newCustomer, setNewCustomer] = useState(false);
   const [productQuery, setProductQuery] = useState("");
   const [hi, setHi] = useState(0);
   const [error, setError] = useState("");
@@ -70,7 +76,45 @@ export function DocumentForm({
     dirty.current = true;
   };
 
-  const customer = db.customers.find((c) => c.id === customerId);
+  const digits = (v: string) => v.replace(/\D/g, "");
+  const known = db.customers.filter((c) => c.id !== "c-walkin");
+  // The saved customer these details belong to: same phone number, or (no phone typed) same name
+  const customer =
+    digits(custPhone).length >= 6
+      ? known.find((c) => digits(c.phone) === digits(custPhone))
+      : !custPhone.trim() && custName.trim()
+        ? known.find((c) => c.name.trim().toLowerCase() === custName.trim().toLowerCase())
+        : undefined;
+  const suggestQuery = (suggestFor === "name" ? custName : suggestFor === "phone" ? custPhone : "").trim().toLowerCase();
+  const suggestions =
+    suggestQuery.length >= 2
+      ? known.filter((c) => c.id !== customer?.id && (suggestFor === "phone" ? digits(c.phone).includes(digits(suggestQuery)) && digits(suggestQuery).length >= 2 : c.name.toLowerCase().includes(suggestQuery))).slice(0, 5)
+      : [];
+  const pickCustomer = (c: (typeof known)[number]) => {
+    touch();
+    setCustName(c.name);
+    setCustPhone(c.phone);
+    setCustAddress(c.address);
+    setSuggestFor(null);
+  };
+
+  /** Returns the customer id to save on the document (creating/updating the customer), or null on a validation error. */
+  const resolveCustomer = (): string | null => {
+    const name = custName.trim();
+    const phone = custPhone.trim();
+    const address = custAddress.trim();
+    if (!name && !phone && !address) return "c-walkin";
+    if (!name) {
+      setError("Enter the customer's full name — or leave all customer fields empty for a walk-in sale.");
+      return null;
+    }
+    if (customer) {
+      if (customer.name !== name || (phone && customer.phone !== phone) || (address && customer.address !== address))
+        saveCustomer({ id: customer.id, name, phone: phone || customer.phone, address: address || customer.address });
+      return customer.id;
+    }
+    return saveCustomer({ name, phone, address }).id;
+  };
   const useDealer = customer && (customer.category === "DEALER" || customer.category === "DESIGNER");
   const totals = useMemo(() => calcTotals(items, discountType, discountValue, vatRate, deliveryCharge), [items, discountType, discountValue, vatRate, deliveryCharge]);
   const discPct = discountPercent(totals);
@@ -116,6 +160,8 @@ export function DocumentForm({
     const clean = items.filter((i) => i.description.trim());
     if (!clean.some((i) => i.quantity > 0)) return setError("Add at least one line item with a description and quantity.");
     setError("");
+    const customerId = resolveCustomer();
+    if (!customerId) return;
     const common = { customerId, subject, date, items: clean, discountType, discountValue, vatRate, deliveryCharge, notes };
     if (mode === "QUOTE") {
       const q = saveQuotation({ ...(quote ? { id: quote.id } : {}), ...common, kind, validUntil, advancePercent, billingModel });
@@ -143,7 +189,7 @@ export function DocumentForm({
 
   return (
     <>
-      <Modal
+      <Frame
         open
         onClose={tryClose}
         error={error}
@@ -166,12 +212,12 @@ export function DocumentForm({
           </>
         }
       >
-        <div className="grid lg:grid-cols-3 gap-6" onChangeCapture={touch} onInputCapture={touch}>
-          <div className="lg:col-span-2 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" onChangeCapture={touch} onInputCapture={touch}>
+          <div className="lg:col-span-2 space-y-5 min-w-0">
             {mode === "QUOTE" && !quote && (
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Document Kind</span>
-                <div className="grid sm:grid-cols-2 gap-2.5 mt-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-1.5">
                   {(
                     [
                       ["QUOTATION", "Price Estimate / Standard Quote", "Pure quotation: client is not paying anything now"],
@@ -199,25 +245,51 @@ export function DocumentForm({
               </div>
             )}
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <Field label="Customer / Client Name (To:)">
-                <div className="flex gap-2">
-                  <Combobox
-                    value={customerId}
-                    onChange={(v) => {
-                      touch();
-                      setCustomerId(v);
-                    }}
-                    options={db.customers.map((c) => ({ value: c.id, label: c.name, sub: c.phone }))}
-                    placeholder="Select customer"
-                    searchPlaceholder="Search name or phone…"
-                    ariaLabel="Customer"
-                  />
-                  <button type="button" onClick={() => setNewCustomer(true)} title="Add new customer" className="px-3 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25">
-                    <Icon name="plus" size={16} />
-                  </button>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Full Name">
+                <input
+                  className={inputCls}
+                  value={custName}
+                  onChange={(e) => setCustName(e.target.value)}
+                  onFocus={() => setSuggestFor("name")}
+                  onBlur={() => setTimeout(() => setSuggestFor((v) => (v === "name" ? null : v)), 150)}
+                  placeholder="Customer name (leave empty for walk-in)"
+                  autoComplete="off"
+                />
               </Field>
+              <Field label="Phone Number">
+                <input
+                  className={inputCls}
+                  value={custPhone}
+                  onChange={(e) => setCustPhone(e.target.value)}
+                  onFocus={() => setSuggestFor("phone")}
+                  onBlur={() => setTimeout(() => setSuggestFor((v) => (v === "phone" ? null : v)), 150)}
+                  placeholder="01XXXXXXXXX"
+                  inputMode="tel"
+                  autoComplete="off"
+                />
+              </Field>
+              {suggestions.length > 0 && (
+                <div className="sm:col-span-2 -mt-2 rounded-lg border border-slate-700 bg-slate-900 overflow-hidden">
+                  <p className="px-3 pt-2 pb-1 text-[11px] text-slate-500">Saved customers — click to fill</p>
+                  {suggestions.map((c) => (
+                    <button
+                      type="button"
+                      key={c.id}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pickCustomer(c)}
+                      className="w-full text-left px-3 py-2 text-sm hover:bg-slate-800 flex justify-between gap-3"
+                    >
+                      <span className="text-slate-200 truncate">{c.name}</span>
+                      <span className="text-slate-500 whitespace-nowrap">{c.phone}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Field label="Address" className="sm:col-span-2">
+                <input className={inputCls} value={custAddress} onChange={(e) => setCustAddress(e.target.value)} placeholder="House, Road, Area, City" autoComplete="off" />
+              </Field>
+              {customer && <p className="sm:col-span-2 -mt-2 text-[11px] text-slate-500">Saved customer: {customer.name}{customer.phone ? ` · ${customer.phone}` : ""}</p>}
               <Field label="Client Reference / Subject">
                 <input className={inputCls} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Living room wallpaper – Gulshan flat" />
               </Field>
@@ -343,7 +415,7 @@ export function DocumentForm({
           </div>
 
           {/* Right: pricing summary */}
-          <div className="space-y-4 lg:sticky lg:top-0 self-start">
+          <div className={cls("space-y-4 lg:sticky self-start min-w-0", asPage ? "lg:top-32" : "lg:top-0")}>
             <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Document-Level Special Discount</span>
               <div className="flex gap-2">
@@ -427,8 +499,7 @@ export function DocumentForm({
             )}
           </div>
         </div>
-      </Modal>
-      {newCustomer && <CustomerForm onClose={() => setNewCustomer(false)} onSaved={(c) => setCustomerId(c.id)} />}
+      </Frame>
     </>
   );
 }

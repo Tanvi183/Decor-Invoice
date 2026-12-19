@@ -11,6 +11,8 @@ export interface Handoff {
   page: "quotations" | "invoices" | "payments" | "customers" | "products";
   search?: string;
   open?: "QT" | "PI" | "INV" | "PAY" | "CUST" | "PROD";
+  /** id of a document to open in the viewer */
+  view?: string;
 }
 
 let pending: Handoff | null = null;

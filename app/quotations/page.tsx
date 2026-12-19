@@ -91,17 +91,18 @@ export default function QuotationsPage() {
   const paged = usePaged(list);
   useHandoff("quotations", (h) => {
     if (h.search !== undefined) setQ(h.search);
-    if (h.open === "QT") setForm({ kind: "QUOTATION" });
-    if (h.open === "PI") setForm({ kind: "PROFORMA" });
+    if (h.open === "QT") router.push("/quotations/new");
+    if (h.open === "PI") router.push("/quotations/new?kind=PROFORMA");
+    if (h.view) setView(h.view);
   });
 
   return (
     <div className="space-y-6 pb-12">
       <PageHeader title="Quotations & Proforma Invoices" pill={`${db.quotations.length} Documents`} subtitle="Site estimates, revisions, corporate proforma invoices and work order approvals">
-        <Btn variant="amber" icon="plus" onClick={() => setForm({ kind: "QUOTATION" })}>
+        <Btn variant="amber" icon="plus" onClick={() => router.push("/quotations/new")}>
           New Estimate (QT)
         </Btn>
-        <Btn variant="indigo" icon="file-text" onClick={() => setForm({ kind: "PROFORMA" })}>
+        <Btn variant="indigo" icon="file-text" onClick={() => router.push("/quotations/new?kind=PROFORMA")}>
           New Proforma Invoice (PI)
         </Btn>
       </PageHeader>
