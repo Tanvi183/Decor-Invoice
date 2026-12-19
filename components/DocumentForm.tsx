@@ -26,7 +26,7 @@ export function DocumentForm({
   quote,
   invoice,
   seedItems,
-  seedSubject,
+  seedSubject: _seedSubject, // eslint-disable-line @typescript-eslint/no-unused-vars
   onClose,
   onSaved,
   asPage = false,
@@ -54,9 +54,11 @@ export function DocumentForm({
   const [custPhone, setCustPhone] = useState(initialCust?.phone ?? "");
   const [custAddress, setCustAddress] = useState(initialCust?.address ?? "");
   const [suggestFor, setSuggestFor] = useState<"name" | "phone" | null>(null);
-  const [subject, setSubject] = useState(existing?.subject ?? seedSubject ?? "");
+  // The subject field was removed from the form; existing documents keep theirs unchanged.
+  const [subject] = useState(existing?.subject ?? "");
   const [date, setDate] = useState(existing?.date ?? today);
-  const [validUntil, setValidUntil] = useState(quote?.validUntil ?? addDays(today, s.quoteValidityDays));
+  // "Valid Until" is not shown in the form: a quote stays valid for Settings → quote validity days from its date.
+  const validUntil = quote?.validUntil ?? addDays(date, s.quoteValidityDays);
   const [dueDate, setDueDate] = useState(invoice?.dueDate ?? addDays(today, s.invoiceDueDays));
   const [items, setItems] = useState<LineItem[]>(existing?.items ? structuredClone(existing.items) : (seedItems ?? []));
   const [discountType, setDiscountType] = useState<DiscountType>(existing?.discountType ?? "PERCENT");
@@ -67,7 +69,8 @@ export function DocumentForm({
   const [billingModel, setBillingModel] = useState<BillingModel>(
     existing?.billingModel ?? (initialKind === "PROFORMA" ? "ADVANCE_BALANCE" : "CASH_MEMO"),
   );
-  const [notes, setNotes] = useState(existing?.notes ?? (mode === "INVOICE" ? s.invoiceTerms : s.quoteTerms));
+  // Terms come from Settings (edited there, not per document); existing documents keep their own text.
+  const [notes] = useState(existing?.notes ?? (mode === "INVOICE" ? s.invoiceTerms : s.quoteTerms));
   const [productQuery, setProductQuery] = useState("");
   const [hi, setHi] = useState(0);
   const [error, setError] = useState("");
@@ -290,17 +293,10 @@ export function DocumentForm({
                 <input className={inputCls} value={custAddress} onChange={(e) => setCustAddress(e.target.value)} placeholder="House, Road, Area, City" autoComplete="off" />
               </Field>
               {customer && <p className="sm:col-span-2 -mt-2 text-[11px] text-slate-500">Saved customer: {customer.name}{customer.phone ? ` · ${customer.phone}` : ""}</p>}
-              <Field label="Client Reference / Subject">
-                <input className={inputCls} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Living room wallpaper – Gulshan flat" />
-              </Field>
               <Field label="Date">
                 <input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value)} />
               </Field>
-              {mode === "QUOTE" ? (
-                <Field label="Valid Until">
-                  <input type="date" className={inputCls} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
-                </Field>
-              ) : (
+              {mode === "INVOICE" && (
                 <Field label="Payment Due Date">
                   <input type="date" className={inputCls} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                 </Field>
@@ -408,10 +404,6 @@ export function DocumentForm({
                 </Btn>
               </div>
             </div>
-
-            <Field label="Notes & Terms (printed on the document)">
-              <textarea rows={4} className={inputCls} value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
           </div>
 
           {/* Right: pricing summary */}
@@ -441,16 +433,7 @@ export function DocumentForm({
               </div>
             </div>
 
-            <div className="bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3">
-              <Field label="Proposed Billing Model">
-                <select className={cls(inputCls, "text-xs")} value={billingModel} onChange={(e) => setBillingModel(e.target.value as BillingModel)}>
-                  {Object.entries(BILLING_LABEL).map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+            <div className={cls("bg-slate-950/50 border border-slate-800 rounded-xl p-4 space-y-3", mode !== "QUOTE" && "hidden")}>
               {mode === "QUOTE" && (
                 <Field label="Advance Payment Requirement">
                   <div className="flex flex-wrap gap-1.5">
