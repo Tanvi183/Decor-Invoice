@@ -4,6 +4,7 @@
 import { confirmDialog, toast } from "@/components/dialogs";
 import { useState } from "react";
 import { useHandoff } from "@/lib/handoff";
+import { UnitSelect } from "@/components/UnitSelect";
 import { Btn, EmptyState, Field, IconBtn, Modal, PageHeader, SearchBox, Table, inputCls, tdCls, NumInput } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { cls, money } from "@/lib/format";
@@ -19,7 +20,6 @@ export const CATEGORY: Record<ProductCategory, string> = {
   OTHERS: "Moulding & Steel",
   SERVICE: "Services",
 };
-const UNITS: Unit[] = ["PIECE", "ROLL", "SQFT", "BOX", "RFT", "JOB", "TRIP", "SET"];
 
 export default function ProductsPage() {
   const { db, me, deleteProduct } = useStore();
@@ -172,11 +172,7 @@ function ProductForm({ initial, onClose }: { initial?: Product; onClose: () => v
           </select>
         </Field>
         <Field label="Unit">
-          <select className={inputCls} value={p.unit} onChange={(e) => set("unit", e.target.value as Unit)}>
-            {UNITS.map((u) => (
-              <option key={u}>{u}</option>
-            ))}
-          </select>
+          <UnitSelect className="py-2" value={p.unit ?? "PIECE"} onChange={(u) => set("unit", u as Unit)} />
         </Field>
         <Field label="List Price (৳)">
           <NumInput min={0} className={inputCls} value={p.price} onChange={(n) => set("price", n)} />

@@ -258,6 +258,28 @@ export function whatsappLink(phone: string | undefined, text: string) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
+/** A4 printable area with the @page margins in globals.css (8mm top/bottom, 10mm left/right). */
+const PRINT_W_MM = 190;
+const PRINT_H_MM = 281 - 12; // safety margin: browsers differ slightly, never spill onto a 2nd page
+
+/** Shrinks the print copy of the sheet (if needed) so the whole document fits on ONE A4 page. */
+function fitPrintToOnePage() {
+  const root = document.querySelector<HTMLElement>(".print-root");
+  const sheet = root?.firstElementChild as HTMLElement | null;
+  if (!root || !sheet) return;
+  sheet.style.zoom = "";
+  // Lay the (normally hidden) print copy out off-screen at the exact print width and measure it.
+  const prev = root.getAttribute("style") ?? "";
+  root.setAttribute("style", `display:block;position:absolute;left:-10000px;top:0;visibility:hidden;width:${PRINT_W_MM}mm`);
+  sheet.style.padding = "0";
+  const mmToPx = root.getBoundingClientRect().width / PRINT_W_MM;
+  const height = sheet.scrollHeight;
+  sheet.style.padding = "";
+  root.setAttribute("style", prev);
+  const maxH = PRINT_H_MM * mmToPx;
+  if (height > maxH) sheet.style.zoom = String(Math.floor((maxH / height) * 1000) / 1000);
+}
+
 /** Full-screen document viewer: dark toolbar + white sheet; prints only the sheet. */
 export function DocViewer({
   open,
@@ -281,8 +303,11 @@ export function DocViewer({
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
+    // Covers the PDF/Print buttons and Ctrl+P alike.
+    window.addEventListener("beforeprint", fitPrintToOnePage);
     return () => {
       document.title = prevTitle;
+      window.removeEventListener("beforeprint", fitPrintToOnePage);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };

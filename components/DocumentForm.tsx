@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { confirmDialog, toast } from "./dialogs";
 import { Btn, Field, Modal, PageFrame, inputCls, NumInput } from "./ui";
 import { Icon } from "./Icon";
+import { UnitSelect } from "./UnitSelect";
 import { docTotals, quoteAdvance, useStore } from "@/lib/store";
 import { addDays, calcTotals, cls, discountPercent, money, uid } from "@/lib/format";
 import type { BillingModel, DiscountType, Invoice, LineItem, Quotation, QuoteKind } from "@/lib/types";
@@ -16,8 +17,6 @@ export const BILLING_LABEL: Record<BillingModel, string> = {
   CREDIT: "Corporate Credit (Net 30 days full credit)",
 };
 
-const UNITS = ["PIECE", "ROLL", "SQFT", "BOX", "RFT", "JOB", "TRIP", "SET", "LUMP"];
-const unitLabel = (u: string) => (u === "LUMP" ? "AMT" : u);
 
 type Mode = "QUOTE" | "INVOICE";
 
@@ -355,18 +354,11 @@ export function DocumentForm({
                     ) : (
                       <NumInput min={0} step="any" className={cls(inputCls, "py-1.5 font-mono")} value={it.quantity} onChange={(n) => setItem(it.id, { quantity: n })} aria-label="Quantity" />
                     )}
-                    <select
-                      className={cls(inputCls, "py-1.5 text-xs")}
+                    <UnitSelect
+                      allowLump
                       value={it.unit}
-                      onChange={(e) => setItem(it.id, e.target.value === "LUMP" ? { unit: "LUMP", quantity: 1 } : { unit: e.target.value, quantity: it.unit === "LUMP" ? 1 : it.quantity })}
-                      aria-label="Unit"
-                    >
-                      {UNITS.map((u) => (
-                        <option key={u} value={u}>
-                          {unitLabel(u)}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(u) => setItem(it.id, u === "LUMP" ? { unit: "LUMP", quantity: 1 } : { unit: u, quantity: it.unit === "LUMP" ? 1 : it.quantity })}
+                    />
                     <NumInput
                       min={0}
                       step="any"
